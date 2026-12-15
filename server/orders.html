@@ -107,7 +107,7 @@ article .bill{font-size:8.6pt}.receiptTable tr,.sumLine,.shipField{break-inside:
 <label id="staffNameLabel" for="staffName"></label><input id="staffName" maxlength="60">
 <label id="senderLabel" for="senderPhone">លេខអ្នកផ្ញើ (ជម្រើស)</label><input id="senderPhone" type="tel"><button type="button" id="saveStaff"></button> <output id="staffStatus" aria-live="polite"></output></details><label for="place"><img class="icon" alt="" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFAAAABQCAYAAACOEfKtAAACoUlEQVR4nO2cTU7DMBBGpwip+x6AE3ECVmy5ABInQOICbFlxAk7EAdizggVySRP/xZ6Zb5zMW6I2tl8/2+OUhshxkBy4L/j9+fXDfU1ujjcntnGzXGgEaSl6ZTa/eWRpKVpkXrU0tEV5RG3jWmV8q+Ji1KaxOoF7kkdUP94qgXuTF6gZd1HgXuUFSuPPCty7vEDOQ1Kgy7sk5aOpjHH+iW7VyPS9PzwXX3P3+qTQkzjz8mYhECGvRloKhMypRJjAHmkptGROBULWQAl5ktfNcZFA6fRpDlA6jSGFagnUTodWeyoCEVNLq92zQKnpi5In3X7wJZpAtLyAZD/8JNKJmEAr6QtI9UdEoDV5AYl+XbNfkYn7j5fF395uHwE9yXMupLl24d5POSZuTq9IriL7eHM6mNpEauSteZ0GZgSulWJFogmBrTIsSGQVaHX3ncPZT3gCe1OETiFc4Oi4wE5cYCcusBO4wN5TBfp4Bxc4OqwCW8+YrSlqfR/nF05mErhWBnrqBswIJKqXYkUekcH7gUHObu8HEtk+E3Ouf+buB46IiEDkv5/lkOiXWAKtSZTqj0/hTkQFWkmhZD/EE4iWKN2+yhRGSdRoV20N1Jao1Z5IIV1CstDW/KBghbTUIBFLBayM4R4sap31OrATqECu1CBLJU9gJ3CBvelBF+pwgUTtEtDyiIwIHBkzAtemyUL6iCYCOR+H1EqtFAvy1H8rt1XMCSyly0L6plwItDCNRwD+g+sSqZRZSx+RUYFES1kW5RFFBPo0zjP3E02gFYkhdVbSF/OSFOVPLloSE5hcA62k0AopH9lNxCX+kfNQ3IX3LrE0/qoyZq8Sa8ZdXQfuTWLteJukbHmHXhuUppPIVtPYMi5/kjnqSeYpRpC51Rk0JL/3tfmKE5mfNgAAAABJRU5ErkJggg==">ទីតាំងដឹកជញ្ជូន *</label><textarea rows="2" id="place" required></textarea>
 
-<label for="items"><img class="icon" alt="" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFAAAABQCAYAAACOEfKtAAACO0lEQVR4nO2cy1UDMQxFNRwqSAcpg1JYUgEtpAUqYEkplEEHtBAWOR48E9vjWLLkz7vrxI5uJP+OZ4gAsGSRbvDn93qVblOa82kRi1ukoR6kxeDKLP5yz9JilMh8KuloRHlEZXE9ZHxUcSFyszE7A2eSR5Qfb5bA2eQ5cuI+FDirPMdR/EmBs8tzpDxEBULelpiPomUM+CcoENkXJuTlTiDkpdn7ebb6IUREr5fPam1/Xd6qte0z7BhY88/x2QgcrXxrSfQ9DZuBjtqZuNkwW2UgJ8jQWOe3V2ssdIcNawaOVL5OWs2JxPkatoQxC3cCBDKBQCYQyAQCmUAgEwhkAoFM1q2c5k5khGMsott2TlWg1hETkY7I82lZ1EpYU55mfyoCteVp9otJhEl1gVbZp9U/MpAJBDKBQCYQyAQCmUAgEwhkYno3Jsb3R3wf+/Juu67c04zAlLTY51qQ2UQJ58qT+p4k5gK5EqwlmgqUCt5SoplA6aCtJJqXcO9AIBMIZGImUHoNZ7UmNM1AqaAtF9TmJcwN3no3Yi6QqFyCtTyihvbCvgwcJjBpTVKKJkq4ZyCQCQQyWQVKvg5pBu6eVAJlVBeoeeHRov+NQJRxHr4nlRK2ykKNftXGQG2JWv0FS7b2femeL5nvh7nomDfS88NShOYILGOYRAViRt4S85HMQEi8kfJwWMKzSzyKP2sMnFViTtzZk8hsEnPjLZIy8hLn0UQpWsaMmo0lceFN5lZvMo/Rg8xRK6hL/gAUadIMYnLQOQAAAABJRU5ErkJggg==">មុខទំនិញ ទំហំ និងចំនួន *</label><textarea rows="3" id="items" placeholder="ឧ. សាប៊ូលាងចាន ១ លីត្រ × ២ ដប" required></textarea><div class="catalogRow"><label>ជ្រើសផលិតផល<select id="chooseProduct"></select></label><label>ចំនួន<input id="chooseQty" value="1" inputmode="numeric"></label></div><button type="button" id="addOrderProduct">បន្ថែមក្នុងសន្លឹក</button><label for="delivery">ថ្លៃដឹកសម្រាប់ការបញ្ជាទិញនេះ ($)</label><select id="deliveryMode" aria-label="ជម្រើសថ្លៃដឹក"><option value="free">ដឹកឥតគិតថ្លៃ</option><option value="paid">កំណត់ថ្លៃដឹក</option></select><input id="delivery" inputmode="decimal"><small id="quoteWarning" role="status"></small><div id="missingPrices" hidden></div><label for="zone" id="zoneLabel"></label><select id="zone"><option value=""></option><option value="city"></option><option value="province"></option></select><label for="carrier" id="carrierLabel"></label><input id="carrier" list="carriers" maxlength="80"><datalist id="carriers"><option value="J&amp;T Express"></option><option id="vetCarrier"></option></datalist><label for="payment" id="paymentLabel"></label><select id="payment"><option value="unpaid"></option><option value="paid"></option></select><label for="cash"><img class="icon" alt="" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFAAAABQCAYAAACOEfKtAAACQ0lEQVR4nO2c23HCMBBF15kUQAeUQSXpgQY8qSFDA/SQSiiDDtIB+cjIwSDb0t5NtJLu+bfQHt+VH4BECCnJYD3g7etysx7TmmF3MKvbZKAapC2BylQfXLO0JTQyXzQf1KI8EV1dWcZbFRcjNY3JCexJnkh6vUkCe5MXSKl7U2Cv8gJb9a8K7F1eYM3DokDKm7PkQ3UbQ36JCmT64sS8PAmkvHUe/bCFQSgQZCaQ7ZvGvScmEIQCQSaBbN88gi8mEIQCQV7RAU7vbxbzKMr48ak+FkpgC/JEsDrUAluRF9DWoxLYmryApq5sga3KC+TWB19E7hnPV8vh/pTTcW8yjtltTE3yROzma5LAMBmrs/ofjOerjOcrPGfTFrYklhCPJ8idwLXW8ph0V49yqeuSp/XWjcBcKV4kuhColeFBoguBNUOBIMUFom1Yuo2LC6wdCgShQBAKBKFAkOIC0efa0s/FxQXWDgWCuBCobcPS7SviRKBIvgwP8kQcCRRJl+JFnojDN9JBDl/pg3iUFcNE4Om4n77lqgmLk2S2BtaSmIDVfE1buDaJFmQnEPktXQ3k1qdq4VYlaupSr4GtSdTWA11EWpGI1DFtrMC/OeQz7A6Dq0e5GpkEWm6H1APBFxMIQoEgM4Fs4zTuPTGBIBQI8iSQbbzOo59oAikxTswLWxhkUSBTOGfJx2oCKfGHNQ+bLdy7xK36k9bAXiWm1J18EelNYmq9KiktvzvMDYrqNqbVNGrq4k7mpXYyX6IGma12UJV8A4BTyLd2NzMIAAAAAElFTkSuQmCC">ប្រាក់ត្រូវប្រមូលពេលដឹក (រួមថ្លៃដឹក)</label><input id="cash" placeholder="ឧ. $8.40 ឬ បង់រួច"><hr><button id="preview" type="button">មើលសន្លឹកមុនព្រីន</button><button type="submit">ព្រីនសន្លឹកបញ្ជាទិញ</button><button type="button" data-export="share">ផ្ញើ PDF តាម Telegram</button><button type="button" data-export="save">ទាញយក PDF</button><p class="outputStatus" role="status"></p><button type="button" id="fresh">ចាប់ផ្ដើមការបញ្ជាទិញថ្មី</button></form></main>
+<label for="items"><img class="icon" alt="" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFAAAABQCAYAAACOEfKtAAACO0lEQVR4nO2cy1UDMQxFNRwqSAcpg1JYUgEtpAUqYEkplEEHtBAWOR48E9vjWLLkz7vrxI5uJP+OZ4gAsGSRbvDn93qVblOa82kRi1ukoR6kxeDKLP5yz9JilMh8KuloRHlEZXE9ZHxUcSFyszE7A2eSR5Qfb5bA2eQ5cuI+FDirPMdR/EmBs8tzpDxEBULelpiPomUM+CcoENkXJuTlTiDkpdn7ebb6IUREr5fPam1/Xd6qte0z7BhY88/x2QgcrXxrSfQ9DZuBjtqZuNkwW2UgJ8jQWOe3V2ssdIcNawaOVL5OWs2JxPkatoQxC3cCBDKBQCYQyAQCmUAgEwhkAoFM1q2c5k5khGMsott2TlWg1hETkY7I82lZ1EpYU55mfyoCteVp9otJhEl1gVbZp9U/MpAJBDKBQCYQyAQCmUAgEwhkYno3Jsb3R3wf+/Juu67c04zAlLTY51qQ2UQJ58qT+p4k5gK5EqwlmgqUCt5SoplA6aCtJJqXcO9AIBMIZGImUHoNZ7UmNM1AqaAtF9TmJcwN3no3Yi6QqFyCtTyihvbCvgwcJjBpTVKKJkq4ZyCQCQQyWQVKvg5pBu6eVAJlVBeoeeHRov+NQJRxHr4nlRK2ykKNftXGQG2JWv0FS7b2femeL5nvh7nomDfS88NShOYILGOYRAViRt4S85HMQEi8kfJwWMKzSzyKP2sMnFViTtzZk8hsEnPjLZIy8hLn0UQpWsaMmo0lceFN5lZvMo/Rg8xRK6hL/gAUadIMYnLQOQAAAABJRU5ErkJggg==">មុខទំនិញ ទំហំ និងចំនួន *</label><textarea rows="3" id="items" placeholder="ឧ. សាប៊ូលាងចាន ១ លីត្រ × ២ ដប" required></textarea><div class="catalogRow"><label>ជ្រើសផលិតផល<select id="chooseProduct"></select></label><label>ចំនួន<input id="chooseQty" value="1" inputmode="numeric"></label></div><button type="button" id="addOrderProduct">បន្ថែមក្នុងសន្លឹក</button><label for="delivery">ថ្លៃដឹកសម្រាប់ការបញ្ជាទិញនេះ ($)</label><select id="deliveryMode" aria-label="ជម្រើសថ្លៃដឹក"><option value="free">ដឹកឥតគិតថ្លៃ</option><option value="paid">កំណត់ថ្លៃដឹក</option></select><input id="delivery" inputmode="decimal"><small id="quoteWarning" role="status"></small><div id="missingPrices" hidden></div><label for="zone" id="zoneLabel"></label><select id="zone"><option value=""></option><option value="city"></option><option value="province"></option></select><label for="carrier" id="carrierLabel"></label><input id="carrier" list="carriers" maxlength="80"><datalist id="carriers"><option value="J&amp;T Express"></option><option id="vetCarrier"></option></datalist><label for="payment" id="paymentLabel"></label><select id="payment"><option value="unpaid"></option><option value="paid"></option></select><label for="cash"><img class="icon" alt="" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFAAAABQCAYAAACOEfKtAAACQ0lEQVR4nO2c23HCMBBF15kUQAeUQSXpgQY8qSFDA/SQSiiDDtIB+cjIwSDb0t5NtJLu+bfQHt+VH4BECCnJYD3g7etysx7TmmF3MKvbZKAapC2BylQfXLO0JTQyXzQf1KI8EV1dWcZbFRcjNY3JCexJnkh6vUkCe5MXSKl7U2Cv8gJb9a8K7F1eYM3DokDKm7PkQ3UbQ36JCmT64sS8PAmkvHUe/bCFQSgQZCaQ7ZvGvScmEIQCQSaBbN88gi8mEIQCQV7RAU7vbxbzKMr48ak+FkpgC/JEsDrUAluRF9DWoxLYmryApq5sga3KC+TWB19E7hnPV8vh/pTTcW8yjtltTE3yROzma5LAMBmrs/ofjOerjOcrPGfTFrYklhCPJ8idwLXW8ph0V49yqeuSp/XWjcBcKV4kuhColeFBoguBNUOBIMUFom1Yuo2LC6wdCgShQBAKBKFAkOIC0efa0s/FxQXWDgWCuBCobcPS7SviRKBIvgwP8kQcCRRJl+JFnojDN9JBDl/pg3iUFcNE4Om4n77lqgmLk2S2BtaSmIDVfE1buDaJFmQnEPktXQ3k1qdq4VYlaupSr4GtSdTWA11EWpGI1DFtrMC/OeQz7A6Dq0e5GpkEWm6H1APBFxMIQoEgM4Fs4zTuPTGBIBQI8iSQbbzOo59oAikxTswLWxhkUSBTOGfJx2oCKfGHNQ+bLdy7xK36k9bAXiWm1J18EelNYmq9KiktvzvMDYrqNqbVNGrq4k7mpXYyX6IGma12UJV8A4BTyLd2NzMIAAAAAElFTkSuQmCC">ប្រាក់ត្រូវប្រមូលពេលដឹក (រួមថ្លៃដឹក)</label><div class="cashAmounts"><input id="cash" placeholder="ឧ. $8.40 ឬ បង់រួច"><output id="cashRiel" aria-live="polite"></output></div><label id="roundCashLabel"><input type="checkbox" id="roundCash"><span id="roundCashText"></span></label><hr><button id="preview" type="button">មើលសន្លឹកមុនព្រីន</button><button type="submit">ព្រីនសន្លឹកបញ្ជាទិញ</button><button type="button" data-export="share">ផ្ញើ PDF តាម Telegram</button><button type="button" data-export="save">ទាញយក PDF</button><p class="outputStatus" role="status"></p><button type="button" id="fresh">ចាប់ផ្ដើមការបញ្ជាទិញថ្មី</button></form></main>
 <nav id="previewActions" aria-label="មើលសន្លឹកមុនព្រីន"><div id="slipBrowse"><button type="button" id="previousSlip" aria-controls="artSheets">‹</button><div id="slipThumbs" role="group"></div><button type="button" id="nextSlip" aria-controls="artSheets">›</button><div class="slipMeta"><span id="slipPosition" aria-live="polite"></span><small id="swipeHelp"></small><button type="button" id="saveSlip"></button><label class="slipLanguage"><span id="slipLanguageTitle"></span><select id="slipLanguage"></select></label><button type="button" id="openFontPicker" aria-haspopup="dialog" aria-controls="fontPicker" aria-expanded="false"></button></div><dialog id="fontPicker" aria-labelledby="fontTitle"><div class="fontHead"><strong id="fontTitle"></strong><button id="fontClose" type="button">×</button></div><div class="fontTabs"><button type="button" id="fontOriginal"></button><button type="button" id="fontAll"></button><button type="button" id="fontSaved"></button></div><div id="fontList"></div><div id="fontFeedback" role="status"></div></dialog></div><button id="edit" type="button">ត្រឡប់ទៅកែ</button><button id="printSlip" type="button">ព្រីនសន្លឹកនេះ</button><button type="button" data-export="share">ផ្ញើ PDF តាម Telegram</button><button type="button" data-export="save">ទាញយក PDF</button><p class="outputStatus" role="status"></p></nav><div id="slipWorkspace"><article><header class="slipHead"><small>518 Mall</small><time id="date"></time><h1>សន្លឹកបញ្ជាទិញ និងដឹកជញ្ជូន</h1></header><div id="slip"></div><div id="artSheets"></div></article></div>
 <script>
 
@@ -154,6 +154,7 @@ document.getElementById('slipLanguageTitle').textContent=uiLang==='zh'?'语言':
 const switchDraftKey='518mall.switchDraft.'+mallPage.catalog.scope;
 function switchLanguage(lang,preview){
  const draft=Object.fromEntries(['chat','person','phone','place','items','delivery','cash','carrier','payment','zone','staffName','senderPhone'].map(id=>[id,document.getElementById(id).value]));
+ draft.roundCash=document.getElementById('roundCash').checked;
  draft.sheet=preview?wantedSheet:null;
  if(preview){
   draft.lang=lang;draft.scrollY=window.scrollY;draft.stripScroll=strip.scrollLeft;
@@ -465,8 +466,30 @@ el('paymentLabel').textContent=english?'Payment status':'ស្ថានភា�
 payment.options[0].textContent=unpaidLabel;payment.options[1].textContent=paidLabel;
 payment.onchange=()=>{if(payment.value==='unpaid'&&paidText(el('cash').value))el('cash').value='';reprice()};
 function paidText(value){return /^(?:បង់រួច|បានបង់|បានបង់ប្រាក់|paid)$/i.test(value.trim())}
-function resetDispatch(){zone.value='';payment.value='unpaid';carrier.value=''}
+function resetDispatch(){el('roundCash').checked=false;zone.value='';payment.value='unpaid';carrier.value=''}
 let autoCash='';
+const roundingLabel={km:'បង្គត់រៀលឡើងដល់ ៥០០ ជិតបំផុត',en:'Round up to 500 KHR',zh:'瑞尔向上取整至 500'}[catalogLang];
+el('roundCashText').textContent=roundingLabel;
+function collectionRiels(value,rate,roundUp){
+ const riels=Math.round(value*rate/100);
+ return roundUp?Math.ceil(riels/500)*500:riels;
+}
+function cashCents(){return cents(el('cash').value.trim().replace(/^\$\s*/,''))}
+function rielLabel(value){return value.toLocaleString('en-US')+({km:' រៀល',en:' KHR',zh:' 瑞尔'}[catalogLang])}
+function collectDisplay(value){return rielLabel(collectionRiels(value,prices.rate||4000,el('roundCash').checked))}
+function updateCollection(){
+ const paid=payment.value==='paid',value=cashCents();
+ el('cashRiel').textContent=paid||value===null?'':collectDisplay(value);
+ el('roundCashLabel').hidden=paid;
+ el('roundCash').disabled=value===null;
+}
+function slipCollection(total,cash,paid){
+ const value=cashCents();
+ if(!paid&&value!==null)return money(value)+' / '+collectDisplay(value);
+ return total===null?cash:paired(total);
+}
+el('roundCash').onchange=updateCollection;
+el('cash').addEventListener('input',updateCollection);
 function reprice(){
  const q=quote(el('items').value,el('delivery').value);
 
@@ -485,6 +508,7 @@ function reprice(){
  }
  const cash=el('cash');cash.hidden=payment.value==='paid';document.querySelector('label[for=cash]').hidden=cash.hidden;
  if(!cash.value||cash.value===autoCash){autoCash=q.total===null?'':money(q.total);cash.value=autoCash}
+ updateCollection();
 }
 function labelValue(key){
  const raw=el(key).value.trim();
@@ -748,7 +772,8 @@ function receiptData(q){
  if(paid&&q.total!==null)totals.push([lang('តម្លៃសរុប','Order total'),money(q.total),'grand']);
  else if(!paid&&(cash||q.total!==null))totals.push([cash?fields.cash:lang('តម្លៃសរុប','Order total'),cash||money(q.total),'grand']);
  if(q.total!==null)totals.push([lang('អត្រាប្ដូរប្រាក់','Exchange rate'),customRate.defaultValue+' · '+receiptRate()]);
- if(q.total!==null)totals.push([lang('តម្លៃសរុបជារៀល','Order total in riels'),converted(q.total),'grand']);
+ if(!paid&&cashCents()!==null)totals.push([{km:'ប្រាក់ប្រមូលជារៀល',en:'Collection in riels',zh:'应收瑞尔'}[catalogLang],collectDisplay(cashCents()),'grand']);
+ else if(q.total!==null)totals.push([lang('តម្លៃសរុបជារៀល','Order total in riels'),converted(q.total),'grand']);
  return {columns,details:q.details,totals};
 }
 function element(tag,text,cls){
@@ -1096,7 +1121,7 @@ function originalPages(when){
    const subtitle=paid?paidLabel:unpaidLabel+(cash&&cash!==total?' · '+cash:'');
    label(subtitle,66,y+72,238,24,true,'white');
    label(english?'Total':'សរុប',328,y+72,90,26,true,'white');
-   label(q.total===null?total:paired(q.total),845,y+73,410,37,true,'white','right');
+   label(slipCollection(q.total,cash,paid),845,y+73,410,37,true,'white','right');
   }
   drawSheetBorder(ctx,canvas);
   pages.push(stampedPage(canvas,when,catalogLang,slipFont).toDataURL('image/jpeg',.95));
@@ -1192,7 +1217,7 @@ function templatePages(when=new Date()){
    if(q.total!==null)line(customerRate(),right,ty-17,397,22,false,'#28242b','right');
    line(paid?paidLabel:unpaidLabel,left,ty+(by-ty)*.67,178,23,true,totalInk);
    line(english?'Total':'សរុប',312,ty+(by-ty)*.67,62,22,true,totalInk);
-   line(q.total===null?cash:paired(q.total),right,ty+(by-ty)*.67,310,30,true,totalInk,'right');
+   line(slipCollection(q.total,cash,paid),right,ty+(by-ty)*.67,310,30,true,totalInk,'right');
   }else line((page+1)+' / '+count,right,ty+(by-ty)*.68,130,25,true,totalInk,'right');
   pages.push(stampedPage(canvas,when,catalogLang,slipFont).toDataURL('image/jpeg',.95));
  }
@@ -1860,7 +1885,7 @@ try{
  if(raw){
   const d=JSON.parse(raw);sessionStorage.removeItem(switchDraftKey);
   for(const id of ['chat','person','phone','place','cash','staffName','senderPhone'])el(id).value=d[id]||'';
-  zone.value=d.zone||'';carrier.value=d.carrier||'';payment.value=d.payment==='paid'||paidText(d.cash||'')?'paid':'unpaid';
+  el('roundCash').checked=d.roundCash===true;zone.value=d.zone||'';carrier.value=d.carrier||'';payment.value=d.payment==='paid'||paidText(d.cash||'')?'paid':'unpaid';
   el('items').value=localItems(d.items||'');setDelivery('delivery',d.delivery);reprice();
   if(Number.isInteger(d.sheet)&&d.sheet>=-1&&d.sheet<sheetNames.length)resumeSheet=d.sheet;
  }
