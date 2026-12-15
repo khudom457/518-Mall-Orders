@@ -28,14 +28,14 @@ el('closeViewer').ariaLabel={km:'បិទ',en:'Close',zh:'关闭'}[lang];
 el('closeViewer').onclick=()=>viewer.close();
 viewer.onclose=()=>el('fullSlip').removeAttribute('src');
 const editLabel={km:'កែ និងព្រីនឡើងវិញ',en:'Edit and reprint',zh:'编辑并重新打印'}[lang];
-async function reopen(job,page,button){
+async function reopen(job,button){
  button.disabled=true;
  try{
   const r=await fetch('/api/my-print-draft?'+new URLSearchParams({scope,id:job.id}));if(!r.ok)throw Error();
   const {draft}=await r.json();
-  const copy=draft||{legacyId:job.id,legacyPage:page};
+  const copy=draft||{legacyId:job.id,legacyPages:String(job.images||'').split(',').map(Number).filter(n=>n>0).sort((a,b)=>a-b)};
   sessionStorage.setItem('518mall.switchDraft.staff-'+scope,JSON.stringify(copy));
-  location.assign('/?lang='+lang);
+  location.assign('/?lang='+lang+'#order');
  }catch{el('notice').textContent=t[16];button.disabled=false}
 }
 async function load(append=false){
@@ -85,7 +85,7 @@ function addJob(job){
  }
  card.append(group);
  const actions=document.createElement('div');actions.className='bar';
- const edit=document.createElement('button');edit.textContent=editLabel;edit.onclick=()=>reopen(job,Number(job.images?.split(',').sort((a,b)=>a-b)[0])||1,edit);
+ const edit=document.createElement('button');edit.textContent=editLabel;edit.onclick=()=>reopen(job,edit);
  const remove=document.createElement('button');remove.textContent={km:'លុបប្រវត្តិនេះ',en:'Delete record',zh:'删除记录'}[lang];
  remove.onclick=async()=>{
   if(!window.confirm(({km:'លុបកំណត់ត្រានេះ និងរូបសន្លឹកទាំងអស់របស់វា?',en:'Delete this record and all its slip images?',zh:'删除这条记录及其所有单据图片？'}[lang])+' · '+time))return;

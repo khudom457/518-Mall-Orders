@@ -1880,17 +1880,67 @@ el('saveStaff').onclick=()=>{
 };
 el('runtimeHint').hidden=true;
 
+// Read saved stationery in its print coordinate system. The timestamp is outside this area.
+function readSlipFields(words){
+ const phoneNumber=text=>{const n=digits(text).replace(/[ ()-]/g,'');return /^(?:0[1-9]\d{7,8}|\+855[1-9]\d{7,8})$/.test(n)?n:''};
+ const phones=words.filter(w=>w.x>=55&&w.x<410&&w.y>=348&&w.y<=435&&phoneNumber(w.text));
+ if(phones.length!==1)return {};
+ const anchor=phones[0],layout=sheetLayouts.reduce((best,row)=>Math.abs(row[0]+97-anchor.y)<Math.abs(best[0]+97-anchor.y)?row:best);
+ const [cy,ay,,ry,,fy]=layout;
+ function inside(x1,x2,y1,y2){return words.filter(w=>w.x>=x1&&w.x<x2&&w.y>=y1&&w.y<y2)}
+ function joined(list){
+  const rows=[];
+  for(const word of list.slice().sort((a,b)=>a.y-b.y)){
+   let row=rows.find(r=>Math.abs(r[0].y-word.y)<10);
+   if(!row){row=[];rows.push(row)}row.push(word);
+  }
+  return rows.map(row=>row.sort((a,b)=>a.x-b.x).map(w=>w.text).join(' ')).join(' ').trim();
+ }
+ const name=joined(inside(55,423,cy+38,anchor.y-18));
+ const place=joined(inside(55,804,ay+33,ay+86));
+ const qtyWords=inside(490,552,ry+3,fy-8).filter(w=>/^[1-9]\d{0,3}$/.test(digits(w.text)));
+ const items=qtyWords.map(q=>{
+  const label=joined(inside(55,450,q.y-15,q.y+15));
+  return label?label+' × '+digits(q.text):'';
+ }).filter(Boolean).join('\n');
+ return {person:/VIP|518\s*Mall|HAPPY DELIVERY/i.test(name)?'':name,phone:phoneNumber(anchor.text),place,items};
+}
+async function restoreSlipImages(d){
+ const pages=d.legacyPages||[d.legacyPage||1],box=document.createElement('details'),label=document.createElement('summary'),status=document.createElement('p');
+ label.textContent={km:'មើលសន្លឹកដើម',en:'View original slip',zh:'查看原始单据'}[catalogLang];
+ box.append(label);el('order').prepend(status,box);
+ const imgs=pages.map(page=>{const img=new Image();img.src='/api/my-print-image?'+new URLSearchParams({scope:mallPage.catalog.scope.slice(6),id:d.legacyId,page});img.style.width='min(100%,440px)';box.append(img);return img});
+ status.textContent={km:'កំពុងអានប្រអប់លើសន្លឹកចាស់…',en:'Reading fields on the saved slip…',zh:'正在读取旧单据字段…'}[catalogLang];
+ const keys=['person','phone','place','items'],changed=new Set();
+ const mark=e=>changed.add(e.target.id);keys.forEach(k=>el(k).addEventListener('input',mark));
+ const found={person:'',phone:'',place:[],items:[]};
+ readingPhotos=true;
+ try{
+  for(const img of imgs){
+   await img.decode();
+   const c=document.createElement('canvas');c.width=1296;c.height=1728;
+   const scale=1-53/1800;
+   c.getContext('2d').drawImage(img,img.naturalWidth*(1-scale)/2,0,img.naturalWidth*scale,img.naturalHeight*scale,0,0,c.width,c.height);
+   const session=reader();await session.ready;
+   const data=await recognizePixels(session,c,true);
+   const words=(data.blocks||[]).flatMap(b=>b.paragraphs.flatMap(p=>p.lines.flatMap(l=>(l.words||[]).filter(w=>w.confidence>=50).map(w=>({text:w.text.trim(),x:w.bbox.x0/1.5,y:(w.bbox.y0+w.bbox.y1)/3})))));
+   const f=readSlipFields(words);found.person||=f.person||'';found.phone||=f.phone||'';
+   if(f.place)found.place.push(f.place);if(f.items)found.items.push(f.items);
+  }
+ }catch{}finally{
+  for(const k of keys){el(k).removeEventListener('input',mark);const value=Array.isArray(found[k])?found[k].join('\n'):found[k];if(value&&!changed.has(k)&&!el(k).value)el(k).value=value}
+  readingPhotos=false;reprice();
+  status.textContent={km:'សូមផ្ទៀងផ្ទាត់ព័ត៌មានជាមួយសន្លឹកដើម និងបំពេញប្រអប់ដែលនៅទទេ មុនព្រីន។',en:'Check against the original and complete empty fields before printing.',zh:'打印前请对照原单核对并补全空白字段。'}[catalogLang];
+  if(!found.phone)box.open=true;
+ }
+}
 let resumeSheet=null;
 try{
  const raw=sessionStorage.getItem(switchDraftKey);
  if(raw){
   const d=JSON.parse(raw);sessionStorage.removeItem(switchDraftKey);
   if(d.legacyId){
-   const url='/api/my-print-image?'+new URLSearchParams({scope:mallPage.catalog.scope.slice(6),id:d.legacyId,page:d.legacyPage});
-   const box=document.createElement('details'),label=document.createElement('summary'),img=new Image();
-   label.textContent={km:'សន្លឹកចាស់ · មើលរូបដើមដើម្បីផ្ទៀងផ្ទាត់',en:'Previous slip · check the original image',zh:'原始单据 · 核对图片'}[catalogLang];
-   img.src=url;img.style.maxWidth='100%';box.append(label,img);el('order').prepend(box);
-   fetch(url).then(async r=>{if(!r.ok)throw Error();photoQueue.push({file:new File([await r.blob()],'slip.jpg',{type:'image/jpeg'}),role:'auto'});renderQueue();await readPhoto()}).catch(()=>{el('scanStatus').textContent={km:'សូមបញ្ចូលព័ត៌មានសន្លឹកដោយដៃ',en:'Enter the slip details manually',zh:'请手动填写单据信息'}[catalogLang]});
+   restoreSlipImages(d);
   }else{
   for(const id of ['chat','person','phone','place','cash','staffName','senderPhone'])el(id).value=d[id]||'';
   if(d.auto)autoCash=el('cash').value;
