@@ -8,10 +8,6 @@
 <section><label><span id="dayLabel"></span> <input type="date" id="day"></label><p id="summary"></p></section>
 <section id="tools"><div class="bar"><select id="layout"></select><button id="print" disabled></button><button id="share" disabled></button><span id="count"></span></div><div id="notice" role="status"></div></section>
 <div id="jobs"></div><button id="more" hidden></button></main><dialog class="viewer" id="viewer" aria-labelledby="viewerTitle"><header><strong id="viewerTitle"></strong><button id="closeViewer" type="button">×</button></header><img id="fullSlip" alt=""></dialog><div id="output"></div>
-<dialog id="editor" class="viewer" aria-labelledby="editTitle"><header><strong id="editTitle"></strong><button id="editClose" type="button">×</button></header>
-<p id="editHelp"></p><div id="workArea"><canvas id="editPage"></canvas><span id="mark" hidden></span></div>
-<div class="edit-tools"><input id="replacement" type="text"><button id="applyEdit"></button><button id="undoEdit"></button></div>
-<div class="edit-tools"><button id="printEdit"></button><span role="status" id="editStatus"></span></div></dialog>
 <script>
 /*PDF_WRITER*/
 /*PRINT_STAMP*/
@@ -31,58 +27,17 @@ const viewer=el('viewer');
 el('closeViewer').ariaLabel={km:'បិទ',en:'Close',zh:'关闭'}[lang];
 el('closeViewer').onclick=()=>viewer.close();
 viewer.onclose=()=>el('fullSlip').removeAttribute('src');
-const editWords={
- km:['កែ និងព្រីនឡើងវិញ','ចុចជ្រុងពីរនៃតំបន់ចង់កែ រួចបញ្ចូលអក្សរថ្មី។ ទុកទទេដើម្បីលុបអក្សរ។','អក្សរថ្មី','ដាក់លើសន្លឹក','ត្រឡប់មួយជំហាន','ព្រីនសន្លឹកដែលបានកែ','ចុចជ្រុងទីពីរ','សូមដាក់អក្សរលើសន្លឹកជាមុន'],
- en:['Edit and reprint','Tap two opposite corners around the text, then enter its replacement. Leave it blank to erase.','Replacement text','Apply to slip','Undo','Print edited slip','Tap the opposite corner','Apply your change first'],
- zh:['编辑并重新打印','点击文字区域的两个对角，然后输入新文字。留空可擦除。','新文字','应用到单据','撤销','打印修改后的单据','点击对角','请先应用修改']
-}[lang];
-const editor=el('editor'),canvas=el('editPage'),pen=canvas.getContext('2d');
-let original,corner,box,edits=[],saving=false;
-['editTitle','editHelp','applyEdit','undoEdit','printEdit'].forEach((id,i)=>el(id).textContent=editWords[[0,1,3,4,5][i]]);
-el('replacement').placeholder=editWords[2];el('replacement').ariaLabel=editWords[2];el('editClose').ariaLabel=el('closeViewer').ariaLabel;
-function refreshEdit(){
- pen.drawImage(original,0,0);
- for(const r of edits){
-  pen.fillStyle='white';pen.fillRect(r.x,r.y,r.w,r.h);
-  pen.fillStyle='#171717';pen.textBaseline='middle';pen.font=Math.max(1,Math.floor(r.h*.64))+'px system-ui,sans-serif';
-  if(r.text)pen.fillText(r.text,r.x+1,r.y+r.h*.5,Math.max(1,r.w-2));
- }
- el('undoEdit').disabled=!edits.length||saving;el('applyEdit').disabled=!box||saving;
- el('printEdit').disabled=saving||!!box||!!corner;el('editClose').disabled=saving;
-}
-function resetBox(){corner=box=null;el('mark').hidden=true;el('replacement').value='';el('editStatus').textContent=''}
-function showBox(r){
- const m=el('mark');m.hidden=false;
- for(const [key,v] of Object.entries({left:r.x/canvas.width,top:r.y/canvas.height,width:r.w/canvas.width,height:r.h/canvas.height}))m.style[key]=100*v+'%';
-}
-canvas.onclick=e=>{
- if(saving)return;
- const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)*canvas.width/r.width,y=(e.clientY-r.top)*canvas.height/r.height;
- if(!corner){corner={x,y};box=null;showBox({x,y,w:3,h:3});el('editStatus').textContent=editWords[6]}
- else{box={x:Math.min(x,corner.x),y:Math.min(y,corner.y),w:Math.max(2,Math.abs(x-corner.x)),h:Math.max(2,Math.abs(y-corner.y))};corner=null;showBox(box);el('editStatus').textContent=editWords[7];el('replacement').focus()}
- refreshEdit();
-};
-async function editSlip(img){
- try{img.loading='eager';await img.decode();original=img;edits=[];resetBox();canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;refreshEdit();editor.showModal()}catch{el('notice').textContent=t[16]}
-}
-el('applyEdit').onclick=()=>{if(box){edits.push({...box,text:el('replacement').value});resetBox();refreshEdit()}};
-el('undoEdit').onclick=()=>{edits.pop();resetBox();refreshEdit()};
-el('editClose').onclick=()=>editor.close();editor.oncancel=e=>{if(saving)e.preventDefault()};
-el('printEdit').onclick=async()=>{
- if(saving||box||corner)return;
- saving=true;refreshEdit();
+const editLabel={km:'កែ និងព្រីនឡើងវិញ',en:'Edit and reprint',zh:'编辑并重新打印'}[lang];
+async function reopen(job,page,button){
+ button.disabled=true;
  try{
-  const id=crypto.randomUUID(),jpeg=canvas.toDataURL('image/jpeg',.88).split(',')[1];
-  for(const [endpoint,payload] of [['print-start',{id,pages:1}],['slip-image',{id,page:1,jpeg}]]){
-   const res=await fetch('/api/'+endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
-   if(!res.ok)throw Error();
-  }
-  const page=stampedPage(canvas,new Date(),lang);page.className='sheet';editPrinting=true;
-  el('paper').textContent='@page{size:100mm 150mm;margin:0}';el('output').replaceChildren(page);editor.close();window.print();
- }catch{el('editStatus').textContent=t[16]}finally{saving=false;refreshEdit()}
-};
-let editPrinting=false;
-window.addEventListener('afterprint',()=>{if(editPrinting){editPrinting=false;load()}});
+  const r=await fetch('/api/my-print-draft?'+new URLSearchParams({scope,id:job.id}));if(!r.ok)throw Error();
+  const {draft}=await r.json();
+  const copy=draft||{legacyId:job.id,legacyPage:page};
+  sessionStorage.setItem('518mall.switchDraft.staff-'+scope,JSON.stringify(copy));
+  location.assign('/?lang='+lang);
+ }catch{el('notice').textContent=t[16];button.disabled=false}
+}
 async function load(append=false){
  const version=++generation;
  if(!append){selected.clear();el('jobs').replaceChildren();el('summary').textContent='';prepare()}
@@ -125,10 +80,19 @@ function addJob(job){
   thumb.setAttribute('aria-label',({km:'មើលសន្លឹកធំ',en:'Enlarge slip',zh:'放大单据'}[lang])+' · '+time+' · '+img.alt);
   thumb.onclick=()=>{el('viewerTitle').textContent=time+' · '+img.alt;el('fullSlip').src=url;el('fullSlip').alt=img.alt;viewer.showModal()};
   check.setAttribute('aria-label',time+' · '+img.alt);label.append(check,document.createTextNode(img.alt));
-  const edit=document.createElement('button');edit.type='button';edit.textContent=editWords[0];edit.onclick=()=>editSlip(img);
-  thumb.append(img);pick.append(thumb,label,edit);group.append(pick)
+
+  thumb.append(img);pick.append(thumb,label);group.append(pick)
  }
- card.append(group);el('jobs').append(card)
+ card.append(group);
+ const actions=document.createElement('div');actions.className='bar';
+ const edit=document.createElement('button');edit.textContent=editLabel;edit.onclick=()=>reopen(job,Number(job.images?.split(',').sort((a,b)=>a-b)[0])||1,edit);
+ const remove=document.createElement('button');remove.textContent={km:'លុបប្រវត្តិនេះ',en:'Delete record',zh:'删除记录'}[lang];
+ remove.onclick=async()=>{
+  if(!window.confirm(({km:'លុបកំណត់ត្រានេះ និងរូបសន្លឹកទាំងអស់របស់វា?',en:'Delete this record and all its slip images?',zh:'删除这条记录及其所有单据图片？'}[lang])+' · '+time))return;
+  remove.disabled=true;
+  try{const r=await fetch('/api/my-print-delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scope,id:job.id})});if(!r.ok)throw Error();await load()}catch{remove.disabled=false;el('notice').textContent=t[16]}
+ };
+ actions.append(edit,remove);card.append(actions);el('jobs').append(card)
 }
 async function prepare(){
  const version=++build,images=Array.from(selected.values()),report=el('layout').value==='report';
@@ -167,7 +131,7 @@ function refreshOutput(){
  el('paper').textContent='@page{size:'+(ready.report?'A4 portrait':'100mm 150mm')+';margin:0}';
  return output;
 }
-window.addEventListener('beforeprint',()=>{if(!editPrinting)refreshOutput()});
+window.addEventListener('beforeprint',refreshOutput);
 el('share').onclick=async()=>{
  if(!ready)return;
  const encoded=Array.from(outputPages(),c=>c.toDataURL('image/jpeg',.9).split(',')[1]);

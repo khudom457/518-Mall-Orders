@@ -850,7 +850,7 @@ function readFavorite(){
  }catch{}
  return null;
 }
-let favoriteSheet=readFavorite();
+let favoriteSheet=readFavorite(),editTemplate=null;
 let selectedSheet=pendingSlip?.sheet??favoriteSheet??-1;
 const backgrounds=new Map();
 const stationeryInk=['#862354','#18583b','#91425b','#075d67','#302e34','#612963','#992b2b','#155638','#193f70','#204966','#383333','#1e563e','#1e3e58','#873f51','#106572','#93562b'];
@@ -1247,7 +1247,7 @@ async function openSlip(sheet,focus,resume=null){
  if(resume)strip.scrollLeft=resume.stripScroll||0;
  window.scrollTo(0,resume?.scrollY||0);
 }
-el('preview').onclick=()=>openSlip(favoriteSheet??-1,el('edit'));
+el('preview').onclick=()=>openSlip(editTemplate??favoriteSheet??-1,el('edit'));
 el('edit').onclick=()=>{if(el('fontPicker').open)closeFontPanel();
  ++turnNumber;document.documentElement.classList.remove('resumeSlip');
  document.body.classList.remove('previewing');
@@ -1273,7 +1273,8 @@ async function saveSlipImages(id,images){
  }
 }
 async function logPrint(action,id,pages){
- try{return (await fetch('/api/print-'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,pages})})).ok}catch{return false}
+ const draft=isStaffView&&action==='start'?Object.assign(Object.fromEntries(['person','phone','place','items','delivery','cash','carrier','payment','zone','staffName','senderPhone'].map(key=>[key,el(key).value])),{roundCash:el('roundCash').checked,auto:el('cash').value===autoCash,template:selectedSheet}):undefined;
+ try{return (await fetch('/api/print-'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,pages,draft})})).ok}catch{return false}
 }
 async function printOrder(){
  if(printBusy||!validOrder())return;
@@ -1884,10 +1885,20 @@ try{
  const raw=sessionStorage.getItem(switchDraftKey);
  if(raw){
   const d=JSON.parse(raw);sessionStorage.removeItem(switchDraftKey);
+  if(d.legacyId){
+   const url='/api/my-print-image?'+new URLSearchParams({scope:mallPage.catalog.scope.slice(6),id:d.legacyId,page:d.legacyPage});
+   const box=document.createElement('details'),label=document.createElement('summary'),img=new Image();
+   label.textContent={km:'សន្លឹកចាស់ · មើលរូបដើមដើម្បីផ្ទៀងផ្ទាត់',en:'Previous slip · check the original image',zh:'原始单据 · 核对图片'}[catalogLang];
+   img.src=url;img.style.maxWidth='100%';box.append(label,img);el('order').prepend(box);
+   fetch(url).then(async r=>{if(!r.ok)throw Error();photoQueue.push({file:new File([await r.blob()],'slip.jpg',{type:'image/jpeg'}),role:'auto'});renderQueue();await readPhoto()}).catch(()=>{el('scanStatus').textContent={km:'សូមបញ្ចូលព័ត៌មានសន្លឹកដោយដៃ',en:'Enter the slip details manually',zh:'请手动填写单据信息'}[catalogLang]});
+  }else{
   for(const id of ['chat','person','phone','place','cash','staffName','senderPhone'])el(id).value=d[id]||'';
+  if(d.auto)autoCash=el('cash').value;
+  if(Number.isInteger(d.template)&&d.template>=-1&&d.template<sheetNames.length)editTemplate=selectedSheet=wantedSheet=d.template;
   el('roundCash').checked=d.roundCash===true;zone.value=d.zone||'';carrier.value=d.carrier||'';payment.value=d.payment==='paid'||paidText(d.cash||'')?'paid':'unpaid';
   el('items').value=localItems(d.items||'');setDelivery('delivery',d.delivery);reprice();
   if(Number.isInteger(d.sheet)&&d.sheet>=-1&&d.sheet<sheetNames.length)resumeSheet=d.sheet;
+  }
  }
 }catch{}
 el('retryNames').textContent=catalogLang==='zh'?'重新翻译商品名称':catalogLang==='en'?'Retry product translation':'បកប្រែឈ្មោះផលិតផលម្ដងទៀត';

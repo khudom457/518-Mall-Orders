@@ -153,7 +153,7 @@ async function handle(request,env){
  if(!path.startsWith('/api/'))return env.ASSETS?env.ASSETS.fetch(request):fail(404,'Not found');
  let b={};if(post){
   if(!request.headers.get('Content-Type')?.includes('application/json'))return invalid();
-  const raw=await request.text();if(raw.length>(path==='/api/slip-image'?1500000:path==='/api/logo'?440000:path==='/api/catalog'?250000:20000))return fail(413,'Too large');
+  const raw=await request.text();if(raw.length>(path==='/api/slip-image'?1500000:path==='/api/logo'?440000:path==='/api/catalog'||path==='/api/print-start'?250000:20000))return fail(413,'Too large');
   try{b=JSON.parse(raw);if(!b||typeof b!=='object')throw Error()}catch{return fail(400,'Invalid JSON')}
  }
  if(path==='/api/login'&&post){
@@ -251,7 +251,13 @@ async function handle(request,env){
   const table=user.kind==='admin'?'mall_admin_print':'mall_print';
   if(path==='/api/print-start'){
    if(!b.pages)return fail(400,'Missing sheets');
-   await sql(`INSERT OR IGNORE INTO ${table}(id,staff,day,pages,created) VALUES(?,?,date('now','+7 hours'),?,?)`,b.id,user.principal,b.pages,now()).run();
+   if(user.kind==='staff'&&b.draft){
+    const d=b.draft,keys=['person','phone','place','items','delivery','cash','carrier','payment','zone','staffName','senderPhone'];
+    if(!keys.every(k=>typeof d[k]==='string')||!Number.isInteger(d.template))return fail(400,'Invalid draft');
+    const draft=Object.fromEntries(keys.map(k=>[k,d[k]]));
+    Object.assign(draft,{roundCash:d.roundCash===true,auto:d.auto===true,template:d.template});
+    await sql("INSERT OR IGNORE INTO mall_print(id,staff,day,pages,created,order_draft) VALUES(?,?,date('now','+7 hours'),?,?,?)",b.id,user.principal,b.pages,now(),JSON.stringify(draft)).run();
+   }else await sql(`INSERT OR IGNORE INTO ${table}(id,staff,day,pages,created) VALUES(?,?,date('now','+7 hours'),?,?)`,b.id,user.principal,b.pages,now()).run();
   }else{
    const updated=await sql(`UPDATE ${table} SET confirmed=? WHERE id=? AND staff=? AND (confirmed IS NULL OR confirmed=?)`,b.pages,b.id,user.principal,b.pages).run();
    if(!updated.meta.changes)return invalid();
@@ -264,6 +270,16 @@ async function handle(request,env){
   const job=await sql('SELECT pages FROM mall_print WHERE id=? AND staff=?',b.id,user.principal).first();
   if(!job||b.page>job.pages)return invalid();
   await sql('INSERT OR IGNORE INTO mall_slip_image(print_id,page,jpeg) VALUES(?,?,?)',b.id,b.page,b.jpeg).run();
+  return reply({});
+ }
+ if(path==='/api/my-print-draft'&&!post){
+  if(user.kind!=='staff'||url.searchParams.get('scope')!==user.principal)return invalid();
+  const row=await sql('SELECT order_draft FROM mall_print WHERE staff=? AND id=?',user.principal,url.searchParams.get('id')).first();
+  return row?reply({draft:row.order_draft?JSON.parse(row.order_draft):null}):fail(404,'Unavailable');
+ }
+ if(path==='/api/my-print-delete'&&post){
+  if(user.kind!=='staff'||b.scope!==user.principal||typeof b.id!=='string')return invalid();
+  await sql('DELETE FROM mall_print WHERE staff=? AND id=?',user.principal,b.id).run();
   return reply({});
  }
  if(!post&&path==='/api/my-prints'){
