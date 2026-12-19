@@ -91,26 +91,30 @@ function* receiptSheets(rows,caption,total,riel,products){
   ctx.fillStyle='white';ctx.fillRect(0,0,w,h);ctx.fillStyle='#202830';ctx.font='bold 31px system-ui';ctx.fillText('518 Mall · '+caption,margin,62,w-2*margin);y=92;
  }
  page();
- function wrap(value,width,bold=false){
-  ctx.font=(bold?'bold ':'')+'22px system-ui';const lines=[];
+ function wrappedBand(value,width,bold=false){
+  const weight=bold?'bold ':'';
+  ctx.font=weight+'22px system-ui';
+  const measured=String(value).split('\n').reduce((max,line)=>Math.max(max,ctx.measureText(line).width),0);
+  const size=measured>width?Math.max(17,Math.floor(22*width/measured)):22;
+  ctx.font=weight+size+'px system-ui';const lines=[];
   for(const para of String(value).split('\n')){
    let buf='';const chars=typeof Intl.Segmenter==='function'?[...new Intl.Segmenter(undefined,{granularity:'grapheme'}).segment(para)].map(s=>s.segment):Array.from(para);
    for(const ch of chars){if(buf&&ctx.measureText(buf+ch).width>width){lines.push(buf);buf=''}buf+=ch}lines.push(buf)
-  }return lines;
+  }return {lines,size};
  }
  const widths=[.46,.12,.19,.23].map(n=>n*(cw-20));
  function bands(r){
   const d=receiptDetail(r),out=[];
-  function full(value,bold,fill){if(value)for(const text of wrap(value,cw-20,bold))out.push({cells:[text],bold,fill})}
+  function full(value,bold,fill){if(!value)return;const {lines,size}=wrappedBand(value,cw-20,bold);for(const text of lines)out.push({cells:[text],bold,fill,size})}
   full(d.name,true,'#ebf2ef');full(d.meta,false);full(d.address,false);
   out.push({cells:d.columns,bold:true,fill:'#f1f1f4'});
-  for(const [name,...values] of d.lines)wrap(name,widths[0]-6).forEach((n,i)=>out.push({cells:[n,...(i?['','','']:values)]}));
+  for(const [name,...values] of d.lines){const {lines,size}=wrappedBand(name,widths[0]-6);lines.forEach((n,i)=>out.push({size,cells:[n,...(i?['','','']:values)]}))}
   full(reportText('សរុប','Total','合计')+'   '+d.total,true,'#e5f1eb');return out;
  }
  function draw(b,x,top){
   if(b.fill){ctx.fillStyle=b.fill;ctx.fillRect(x,top,cw,lineHeight)}
-  ctx.fillStyle='#1b2229';ctx.font=(b.bold?'bold ':'')+'22px system-ui';let px=x+9;
-  b.cells.forEach((value,k)=>{ctx.fillText(value,px,top+25,b.cells.length===1?cw-20:widths[k]-6);px+=widths[k]});
+  ctx.fillStyle='#1b2229';let px=x+9;
+  b.cells.forEach((value,k)=>{ctx.font=(b.bold?'bold ':'')+(k===0?(b.size||22):22)+'px system-ui';ctx.fillText(value,px,top+25,b.cells.length===1?cw-20:widths[k]-6);px+=widths[k]});
  }
  for(let i=0;i<rows.length;i+=cols){
   const group=rows.slice(i,i+cols).map(bands),height=Math.max(...group.map(v=>v.length))*lineHeight;
