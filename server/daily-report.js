@@ -83,8 +83,8 @@ function receiptDetail(row){
 }
 function receiptColumns(count){return count>3?2:1}
 // Layout in rows of equal height; exceptionally long receipts continue on following pages.
-function* receiptSheets(rows,caption,total,riel){
- const cols=receiptColumns(rows.length),w=1240,h=1754,gap=22,margin=48,cw=(w-2*margin-gap*(cols-1))/cols;
+function* receiptSheets(rows,caption,total,riel,products){
+ const cols=receiptColumns(rows.length),w=1240,h=1754,lineHeight=34,gap=16,margin=48,cw=(w-2*margin-gap*(cols-1))/cols;
  let canvas,ctx,y;
  function page(){
   canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;ctx=canvas.getContext('2d');
@@ -92,7 +92,7 @@ function* receiptSheets(rows,caption,total,riel){
  }
  page();
  function wrap(value,width,bold=false){
-  ctx.font=(bold?'bold ':'')+'24px system-ui';const lines=[];
+  ctx.font=(bold?'bold ':'')+'22px system-ui';const lines=[];
   for(const para of String(value).split('\n')){
    let buf='';const chars=typeof Intl.Segmenter==='function'?[...new Intl.Segmenter(undefined,{granularity:'grapheme'}).segment(para)].map(s=>s.segment):Array.from(para);
    for(const ch of chars){if(buf&&ctx.measureText(buf+ch).width>width){lines.push(buf);buf=''}buf+=ch}lines.push(buf)
@@ -108,21 +108,37 @@ function* receiptSheets(rows,caption,total,riel){
   full(reportText('សរុប','Total','合计')+'   '+d.total,true,'#e5f1eb');return out;
  }
  function draw(b,x,top){
-  if(b.fill){ctx.fillStyle=b.fill;ctx.fillRect(x,top,cw,42)}
-  ctx.fillStyle='#1b2229';ctx.font=(b.bold?'bold ':'')+'24px system-ui';let px=x+9;
-  b.cells.forEach((value,k)=>{ctx.fillText(value,px,top+29,b.cells.length===1?cw-20:widths[k]-6);px+=widths[k]});
+  if(b.fill){ctx.fillStyle=b.fill;ctx.fillRect(x,top,cw,lineHeight)}
+  ctx.fillStyle='#1b2229';ctx.font=(b.bold?'bold ':'')+'22px system-ui';let px=x+9;
+  b.cells.forEach((value,k)=>{ctx.fillText(value,px,top+25,b.cells.length===1?cw-20:widths[k]-6);px+=widths[k]});
  }
  for(let i=0;i<rows.length;i+=cols){
-  const group=rows.slice(i,i+cols).map(bands),height=Math.max(...group.map(v=>v.length))*42;
+  const group=rows.slice(i,i+cols).map(bands),height=Math.max(...group.map(v=>v.length))*lineHeight;
   if(y>92&&y+Math.min(height,1540)>1650){yield canvas;page()}
   let offset=0,remaining=Math.max(...group.map(v=>v.length));
   while(remaining){
-   const n=Math.min(remaining,Math.floor((1650-y)/42));
+   const n=Math.min(remaining,Math.floor((1650-y)/lineHeight));
    if(!n){yield canvas;page();continue}
-   group.forEach((lines,col)=>lines.slice(offset,offset+n).forEach((b,j)=>draw(b,margin+col*(cw+gap),y+j*42)));
-   y+=n*42;offset+=n;remaining-=n;
+   group.forEach((lines,col)=>lines.slice(offset,offset+n).forEach((b,j)=>draw(b,margin+col*(cw+gap),y+j*lineHeight)));
+   y+=n*lineHeight;offset+=n;remaining-=n;
   }
-  ctx.fillStyle='#aebcb6';ctx.fillRect(margin,y,w-2*margin,2);y+=14;
+  ctx.fillStyle='#aebcb6';ctx.fillRect(margin,y,w-2*margin,2);y+=8;
+ }
+ if(products.rows.length){
+  const title=reportText('សរុបតាមមុខទំនិញ','Product totals','商品汇总');
+  const fractions=[.44,.12,.12,.15,.17];
+  function summaryRow(values,header=false){
+   if(header){ctx.fillStyle='#e5f1eb';ctx.fillRect(margin,y,w-2*margin,lineHeight)}
+   ctx.fillStyle='#1b2229';ctx.font=(header?'bold ':'')+'22px system-ui';let x=margin+8;
+   values.forEach((v,i)=>{const width=(w-2*margin)*fractions[i];ctx.fillText(String(v),x,y+25,width-12);x+=width});y+=lineHeight;
+  }
+  function heading(){ctx.fillStyle='#182f28';ctx.font='bold 25px system-ui';ctx.fillText(title,margin,y+26);y+=38;summaryRow(products.cols,true)}
+  if(y+145>1650){yield canvas;page()}heading();
+  for(const values of products.rows){
+   if(y+lineHeight>1650){yield canvas;page();heading()}summaryRow(values);
+  }
+  if(y+lineHeight+66>1690){yield canvas;page();heading()}
+  summaryRow(products.sum,true);y+=4;
  }
  if(y+70>1690){yield canvas;page()}
  ctx.fillStyle='#182f28';ctx.fillRect(margin,y,w-2*margin,58);ctx.fillStyle='white';ctx.font='bold 28px system-ui';
@@ -159,7 +175,7 @@ async function makeDailyReport(day,rows){
  }
  if(layout.note){room(48);write(layout.note,margin,y,1140,22)}
  save();
- for(const sheet of receiptSheets([...unique.values()].reverse(),day,summary.total,summary.riel)){
+ for(const sheet of receiptSheets([...unique.values()].reverse(),day,summary.total,summary.riel,layout.tables[0])){
   pages.push(sheet.toDataURL('image/jpeg',.9).split(',')[1]);
  }
  // Image-only history predates stored order fields. Retain its original evidence.

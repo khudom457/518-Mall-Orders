@@ -151,11 +151,12 @@ function* outputPages(){
   for(const img of images){
    const job=img.printJob,d=JSON.parse(job.order_draft)||{},s=JSON.parse(job.sale_data);
    if(!d.items&&!s?.items?.length){legacy.push(img);continue}
-   byJob.set(d.saleKey||job.id,{...job,d,s,seller:summary.name});
+   byJob.set(d.saleKey||job.id,{...job,d,s,cursor:'s'+job.id,staff:scope,seller:summary.name});
   }
   const rows=[...byJob.values()],day=el('day').value;
   if(rows.length){const total=rows.reduce((v,r)=>v+(r.s?.total||0),0),riel=rows.reduce((v,r)=>v+(r.s?.riel||0),0);
-   yield* receiptSheets(rows,day+' · '+summary.name,total,riel)}
+   const products=reportLayout({unique:byJob,total,riel,requests:0,confirmed:0},false).tables[0];
+   yield* receiptSheets(rows,day+' · '+summary.name,total,riel,products)}
   for(const img of legacy){const ctx=canvas();fit(ctx,img,48,48,w-96,h-96);yield ctx.canvas}return
  }
   function canvas(){const c=document.createElement('canvas');c.width=w;c.height=h;const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,w,h);return ctx}
