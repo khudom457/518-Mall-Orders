@@ -74,7 +74,7 @@ function receiptDetail(row){
  const d=row.d||{},s=row.s,t=reportText,usd=c=>'$'+(c/100).toFixed(2);
  const time=new Date(row.created*1000).toLocaleTimeString('en-GB',{timeZone:'Asia/Phnom_Penh'});
  const columns=[t('មុខទំនិញ','Product','商品'),t('ចំនួន','Qty','数量'),t('តម្លៃ','Unit','单价'),t('សរុប','Amount','金额')];
- const lines=(s?.items||[]).map(([name,qty,cost])=>[name,String(qty),qty?usd(cost/qty):'—',usd(cost)]);
+ const lines=(s?.items||[]).map(([name,qty,cost,note])=>[note?name+' · '+note:name,String(qty),qty?usd(cost/qty):'—',usd(cost)]);
  if(!lines.length||s?.total==null){if(d.items)lines.push([d.items,'—','—','—'])}
  const fee=s?.total==null?null:s.total-s.items.reduce((sum,item)=>sum+item[2],0);
  if(fee)lines.push([t('ថ្លៃដឹក','Delivery','运费'),'','',usd(fee)]);
