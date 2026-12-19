@@ -1279,7 +1279,7 @@ async function logPrint(action,id,pages){
  salePhone=el('phone').value;
  const draft=action==='start'?Object.assign(Object.fromEntries(['person','phone','place','items','delivery','cash','carrier','payment','zone','staffName','senderPhone'].map(key=>[key,el(key).value])),{saleKey,roundCash:el('roundCash').checked,auto:el('cash').value===autoCash,template:selectedSheet}):undefined;
  const q=quote(el('items').value,el('delivery').value);
- const sale={items:q.sold,total:q.total,riel:q.total===null?null:collectionRiels(q.total,prices.rate||4000,payment.value!=='paid'&&el('roundCash').checked)};
+ const sale={rate:prices.rate||4000,items:q.sold,total:q.total,riel:q.total===null?null:collectionRiels(q.total,prices.rate||4000,payment.value!=='paid'&&el('roundCash').checked)};
  try{return (await fetch('/api/print-'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,pages,draft,sale})})).ok}catch{return false}
 }
 async function printOrder(){

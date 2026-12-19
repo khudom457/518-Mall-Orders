@@ -28,21 +28,76 @@ function summarizeReport(rows,search=false){
  }
  return {unique,products,total,riel,missing,requests,confirmed};
 }
+function reportScope(layout){
+ return document.documentElement.dataset?.scope==='admin'?reportText('អ្នកព្រីនទាំងអស់','All staff','所有打印人'):layout.tables.at(-1).rows[0]?.[0]||reportText('របស់ខ្ញុំ','My sales','我的销售');
+}
+function reportLayout(summary,selectedDay){
+ const t=reportText, usd=n=>'$'+(n/100).toFixed(2),khr=n=>n===null?'—':n.toLocaleString('en-US')+' ៛';
+ const labels={bills:t('បុងលក់','Receipts','销售单数'),units:t('ចំនួនទំនិញ','Units sold','销量'),product:t('ផលិតផល','Product','商品'),day:t('ថ្ងៃ','Date','日期'),staff:t('អ្នកព្រីន','Printed by','打印人'),total:t('សរុប','Total','合计'),best:t('លក់ដាច់ជាងគេ','Best seller','畅销商品')};
+ const sellers=new Map(),days=new Map(),products=new Map();
+ let units=0,bills=0,goods=0,goodsKHR=0,delivery=0,deliveryKHR=0,splitKnown=true,paid=0;
+ function group(map,key,name){if(!map.has(key))map.set(key,{name,count:0,qty:0,cents:0,khr:0,items:new Map()});return map.get(key)}
+ for(const r of summary.unique.values()){
+  if(selectedDay&&r.origin&&r.origin!==r.day)continue;
+  if(r.s?.total==null)continue;
+  const sale=r.s,rate=sale.rate,known=Number.isFinite(rate)&&rate>0;
+  const seller=group(sellers,r.cursor[0]+r.staff,r.seller),day=group(days,r.day,r.day);
+  const ids=new Set();let subtotal=0,quantity=0,lineKHR=0;
+  for(const [name,qty,cost] of sale.items){
+   const p=group(products,name,name);if(!ids.has(name)){p.count++;ids.add(name)}
+   p.qty+=qty;p.cents+=cost;
+   if(known){const amount=Math.round(cost*rate/100);lineKHR+=amount;if(p.khr!==null)p.khr+=amount}else p.khr=null;
+   subtotal+=cost;quantity+=qty;day.items.set(name,(day.items.get(name)||0)+qty);
+  }
+  const fee=sale.total-subtotal;goods+=subtotal;delivery+=fee;goodsKHR+=lineKHR;
+  if(known)deliveryKHR+=Math.round(fee*rate/100);else splitKnown=false;
+  bills++;units+=quantity;if(r.d.payment==='paid')paid++;
+  for(const g of [seller,day]){g.count++;g.qty+=quantity;g.cents+=sale.total;g.khr+=sale.riel}
+ }
+ const cards=[[labels.bills,bills],[labels.units,units],[t('សរុបជាដុល្លារ','Total USD','美元合计'),usd(summary.total)],[t('សរុបជារៀល','Total KHR','瑞尔合计'),khr(summary.riel)]];
+ const metrics=[t('សន្លឹកស្នើព្រីន','Sheets requested','请求打印')+' '+summary.requests,t('បញ្ជាក់ព្រីនរួច','Confirmed printed','确认打印')+' '+summary.confirmed,t('បានបង់','Paid','已付款')+' '+paid,t('មិនទាន់បង់','Unpaid','未付款')+' '+(bills-paid)];
+ if(summary.missing)metrics.push(t('បុងខ្វះតម្លៃ','Unpriced receipts','缺少价格')+' '+summary.missing);
+ const cols=[labels.bills,labels.units,'USD','KHR'],totals=[bills,units,usd(summary.total),khr(summary.riel)];
+ const ranked=[...products.values()].sort((a,b)=>b.qty-a.qty||b.cents-a.cents);
+ const row=g=>[g.count,g.qty,usd(g.cents),khr(g.khr)];
+ const tables=[
+ {title:t('ផលិតផលលក់ដាច់','Best-selling products','畅销商品排行'),cols:[labels.product,...cols],rows:ranked.map((g,i)=>[(i+1)+'. '+g.name,...row(g)]),sum:[labels.total,bills,units,usd(goods),khr(splitKnown?goodsKHR:null)]},
+ {title:t('ទឹកប្រាក់លក់','Sales breakdown','销售金额明细'),cols:[t('ប្រភេទ','Category','类别'),'USD','KHR'],rows:[[t('ទំនិញ','Merchandise','商品金额'),usd(goods),khr(splitKnown?goodsKHR:null)],[t('ថ្លៃដឹក','Delivery','运费'),usd(delivery),khr(splitKnown?deliveryKHR:null)],[t('កែតម្រូវ / បង្គត់','Adjustment / rounding','调整 / 舍入'),usd(0),khr(splitKnown?summary.riel-goodsKHR-deliveryKHR:null)]],sum:[labels.total,...totals.slice(2)]},
+ {title:t('សរុបប្រចាំថ្ងៃ','Daily totals','每日合计'),cols:[labels.day,labels.best,...cols],rows:[...days.values()].sort((a,b)=>b.name.localeCompare(a.name)).map(g=>[g.name,[...g.items].sort((a,b)=>b[1]-a[1]).slice(0,1).map(([n,q])=>n+' × '+q).join(''),...row(g)]),sum:[labels.total,'',...totals]},
+ {title:t('សរុបតាមអ្នកព្រីន','Totals by staff member','按打印人汇总'),cols:[labels.staff,...cols],rows:[...sellers.values()].sort((a,b)=>b.cents-a.cents).map(g=>[g.name,...row(g)]),sum:[labels.total,...totals]}
+ ];
+ const note=splitKnown?'':t('— បុងចាស់ខ្លះមិនមានអត្រាប្តូរប្រាក់ដែលបានរក្សាទុក។','— Some older receipts have no saved exchange rate.','— 部分历史单据未保存汇率。');
+ return {cards,metrics,tables,note};
+}
+
 async function makeDailyReport(day,rows){
  await document.fonts.ready;
- const {unique,products,total,riel,missing,requests,confirmed}=summarizeReport(rows);
+ const summary=summarizeReport(rows),{unique}=summary,layout=reportLayout(summary,day);
  const t=reportText,money=n=>'$'+(n/100).toFixed(2),dual=(usd,khr)=>money(usd)+' / '+khr.toLocaleString('en-US')+' KHR';
  const canvas=document.createElement('canvas');canvas.width=1240;canvas.height=1754;
  const ctx=canvas.getContext('2d'),pages=[],margin=50;
  function clear(){ctx.fillStyle='white';ctx.fillRect(0,0,1240,1754);ctx.fillStyle='#17151c'}
  function save(){ctx.font='22px system-ui';ctx.fillText('518 Mall · '+day+' · '+(pages.length+1),margin,1725);pages.push(canvas.toDataURL('image/jpeg',.88).split(',')[1]);clear()}
- clear();let y=90;
- function summaryLine(text,size=30){if(y>1640){save();y=90}ctx.font=size+'px system-ui';ctx.fillText(text,margin,y,1140);y+=size*1.8}
- summaryLine(t('របាយការណ៍លក់ប្រចាំថ្ងៃ','Daily sales report','每日销售报告')+' · '+day,44);
- summaryLine(t('ទឹកប្រាក់សរុប','Sales total','销售合计')+'   '+dual(total,riel),39);
- summaryLine(t('ស្នើព្រីន / បញ្ជាក់ព្រីនរួច','Sheets requested / confirmed','请求打印 / 确认打印')+'   '+requests+' / '+confirmed);
- if(missing)summaryLine(t('បុងខ្វះតម្លៃ','Receipts missing prices','缺少价格的单据')+'   '+missing);
- for(const [name,[qty,cost]] of [...products].sort((a,b)=>b[1][0]-a[1][0]||b[1][1]-a[1][1]))summaryLine(name+'   × '+qty+'    '+money(cost));
+ clear();let y=76;
+ function write(text,x,baseline,width,size,bold=false,color='#202136'){
+  ctx.fillStyle=color;ctx.font=(bold?'bold ':'')+size+'px system-ui';ctx.fillText(String(text),x,baseline,width);
+ }
+ function room(height){if(y+height>1650){save();y=64}}
+ write('518 Mall · '+t('របាយការណ៍លក់','Sales report','销售报告'),margin,y,1140,43,true);y+=52;
+ write(day+' · '+reportScope(layout),margin,y,1140,29);y+=26;
+ layout.cards.forEach(([label,value],i)=>{const x=margin+i*287;ctx.fillStyle=['#f1f2f5','#f1f2f5','#ebe8fc','#e1f4ed'][i];ctx.fillRect(x,y,276,108);
+  write(label,x+14,y+37,250,23);write(value,x+14,y+84,250,37,true)});
+ y+=151;write(layout.metrics.join('   ·   '),margin,y,1140,22);y+=42;
+ for(const table of layout.tables){
+  room(145);write(table.title,margin,y,1140,29,true);y+=17;
+  const widths=table.cols.length===3?[.54,.23,.23]:table.cols.length===6?[.16,.29,.10,.10,.16,.19]:[.40,.10,.10,.19,.21];
+  function line(cells,band,bold){if(band){ctx.fillStyle=band;ctx.fillRect(margin,y,1140,42)}
+   let x=margin;cells.forEach((value,i)=>{const w=widths[i]*1140;write(value,x+8,y+30,w-16,22,bold);x+=w});y+=43}
+  line(table.cols,'#eeeef5',true);
+  for(const cells of table.rows){if(y+48>1650){save();y=52;line(table.cols,'#eeeef5',true)}line(cells,null,false)}
+  room(46);line(table.sum,'#e3f3ec',true);y+=42;
+ }
+ if(layout.note){room(48);write(layout.note,margin,y,1140,22)}
  save();
  let slot=0;
  function cell(){if(slot===4){save();slot=0}const x=margin+(slot%2)*580,y=40+Math.floor(slot/2)*825;slot++;return {x,y}}

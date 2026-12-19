@@ -136,8 +136,8 @@ async function handle(request,env){
   return page;
  }
  if(!post&&path==='/sales-report'){
-  if(!await current())return invalid();
-  return reply(SALES_REPORT.replace('<html lang="km">','<html lang="'+language+'">'),200,'text/html');
+  const user=await current();if(!user)return invalid();
+  return reply(SALES_REPORT.replace('<html lang="km">','<html lang="'+language+'" data-scope="'+user.kind+'">'),200,'text/html');
  }
  if(!post&&path==='/my-prints'){
   const user=await current();if(user?.kind!=='staff')return invalid();

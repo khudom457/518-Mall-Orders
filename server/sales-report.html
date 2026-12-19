@@ -1,6 +1,8 @@
 <!doctype html><html lang="km"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>518 Mall · Sales</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f6f5fa;color:#201d31;font:16px/1.65 system-ui,sans-serif}main{max-width:1080px;margin:auto;padding:1rem}nav,.tools{display:flex;align-items:center;flex-wrap:wrap;gap:.75rem}nav{justify-content:space-between}section,article{background:white;border:1px solid #d9d5e2;border-radius:10px;padding:1rem;margin:.8rem 0}input,button{font:inherit;padding:.45rem;border-radius:6px;border:1px solid #aba6b7}button{cursor:pointer;background:#423668;color:white}h1,h2,h3,p{margin:.35em 0}h2{font-size:1.2rem}#tickets{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:.65rem}article{margin:0;white-space:pre-line;overflow-wrap:anywhere}table{width:100%;border-collapse:collapse}th,td{text-align:start;padding:.35rem;border-bottom:1px solid #ddd}td:last-child{text-align:end}small{color:#514d5b}.slip{width:100%;max-height:15rem;object-fit:contain}.screenData{display:block}@page{size:A4 portrait;margin:9mm}@media print{body{background:white;font-size:10pt}main{max-width:none;padding:0}.tools,nav,button,#status{display:none!important}section{padding:0;border:none}#tickets{display:block} .pair{display:grid;grid-template-columns:1fr 1fr;gap:4mm;break-inside:avoid;margin-bottom:3mm}article{border:1px solid #888;border-radius:0;padding:3mm}tr{break-inside:avoid}.slip{height:122mm;max-height:none}.hasImage .screenData{display:none}}@media screen{.pair{display:contents}}
+
+#summary{padding:clamp(14px,3vw,32px)}#summary h2{font-size:1.2rem}#summary h3{margin:1.5rem 0 .45rem;font-size:1.05rem}.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:.55rem;margin:1rem 0}.kpis>div{border-radius:8px;background:#f2f2f6;padding:.85rem}.kpis>div:nth-child(3){background:#ece8fb}.kpis>div:nth-child(4){background:#e1f4ed;color:#135541}.kpis span,.kpis strong{display:block}.kpis span{font-size:.88rem}.kpis strong{font-size:clamp(1.15rem,3vw,1.7rem);font-variant-numeric:tabular-nums}.tableWrap{overflow-x:auto}#summary table{font-variant-numeric:tabular-nums}#summary th,#summary td{text-align:end;padding:.5rem;white-space:nowrap}#summary :is(th,td):first-child{text-align:start;white-space:normal}#summary th{background:#f1eff6}#summary tfoot{background:#e7f4ee;font-weight:700}@media(max-width:600px){.kpis{grid-template-columns:repeat(2,1fr)}}@media print{#summary{padding:0}.kpis{grid-template-columns:repeat(4,1fr)}.tableWrap{overflow:visible}#summary h3{break-after:avoid}#summary th,#summary td{white-space:normal}.kpis,thead,tfoot{print-color-adjust:exact}}
 </style><main><nav><strong>518 Mall</strong><a href="/" id="back"></a></nav><h1 id="heading"></h1><div class="tools"><label><span id="dateLabel"></span> <input id="day" type="date"></label><label><span id="phoneLabel"></span> <input id="phone" type="tel" autocomplete="off"></label><button id="dailyShare"></button><button id="printBtn" disabled></button></div><p class="tools" id="dailyStatus" role="status"></p><p id="status" role="status"></p><section id="summary"></section><h2 id="ticketTitle"></h2><div id="tickets"></div></main>
 <script>
 /*PDF_WRITER*/
@@ -13,12 +15,19 @@ $('day').value=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Phnom_Penh'}).for
 const node=(tag,txt)=>{const e=document.createElement(tag);e.textContent=txt;return e},usd=n=>'$'+(n/100).toFixed(2),khr=n=>n.toLocaleString('en-US')+' ៛';
 function render(rows,search){
  const summary=$('summary'),tickets=$('tickets');summary.replaceChildren();tickets.replaceChildren();
- const {unique,products,total,riel,missing,requests,confirmed}=summarizeReport(rows,search);
- summary.append(node('h2',search?t('លទ្ធផលស្វែងរក','Search results','搜索结果')+' · '+search:title+' · '+$('day').value));
- summary.append(node('p',t('សរុបបុងមានតម្លៃ រួមថ្លៃដឹក','Priced receipt total incl. delivery','有价格单据合计（含运费）')+' · '+usd(total)+' / '+khr(riel)),node('small',t('សន្លឹកស្នើព្រីន','Sheets requested','请求打印张数')+' '+requests+' · '+t('បញ្ជាក់ព្រីនរួច','Confirmed printed','确认打印张数')+' '+confirmed+(missing?' · '+unknown+' '+missing:'')));
- const table=document.createElement('table');const tr=table.insertRow();for(const txt of [t('ផលិតផល','Product','商品'),t('ចំនួនលក់','Units sold','销量'),t('ទឹកប្រាក់','Sales','销售额')])tr.append(node('th',txt));
- for(const [name,[qty,cost]] of [...products].sort((a,b)=>b[1][0]-a[1][0]||b[1][1]-a[1][1])){const tr=table.insertRow();for(const v of [name,qty,usd(cost)])tr.append(node('td',v))}
- if(products.size)summary.append(table);
+ const data=summarizeReport(rows,search),{unique}=data,layout=reportLayout(data,!search);
+ summary.append(node('h2',search?t('លទ្ធផលស្វែងរក','Search results','搜索结果')+' · '+search:$('day').value+' · '+reportScope(layout)));
+ const cards=node('div','');cards.className='kpis';
+ for(const [label,value] of layout.cards){const card=node('div','');card.append(node('span',label),node('strong',value));cards.append(card)}
+ summary.append(cards,node('small',layout.metrics.join('   ·   ')));
+ for(const part of layout.tables){
+  const table=node('table',''),scroll=node('div','');scroll.className='tableWrap';
+  const head=table.createTHead().insertRow();for(const col of part.cols)head.append(node('th',col));
+  const body=table.createTBody();for(const values of part.rows){const tr=body.insertRow();for(const v of values)tr.append(node('td',v))}
+  const footer=table.createTFoot().insertRow();for(const value of part.sum)footer.append(node('td',value));
+  scroll.append(table);summary.append(node('h3',part.title),scroll);
+ }
+ if(layout.note)summary.append(node('small',layout.note));
  $('ticketTitle').textContent=receipts+' · '+unique.size;
  let pair,cardCount=0;function addCard(card){if(cardCount++%2===0){pair=node('div','');pair.className='pair';tickets.append(pair)}pair.append(card)}
  [...unique.values()].reverse().forEach(r=>{
