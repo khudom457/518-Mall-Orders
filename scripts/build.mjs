@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import {createHash} from 'node:crypto';
 const read=p=>fs.readFileSync(p,'utf8');
-const injectPdf=html=>html.replace('/*PDF_WRITER*/',()=>read('server/pdf.js')).replace('/*PRINT_STAMP*/',()=>read('server/print-stamp.js'));
+const injectPdf=html=>html.replace('/*DAILY_REPORT*/',()=>read('server/daily-report.js')).replace('/*PDF_WRITER*/',()=>read('server/pdf.js')).replace('/*PRINT_STAMP*/',()=>read('server/print-stamp.js'));
 const fontChoices=JSON.parse(read('server/slip-fonts.json'));
 let orders=injectPdf(read('server/orders.html')).replace('/*SLIP_FONT_PICKER*/',()=>read('server/slip-font-picker.js').replace('/*FONT_CHOICES*/[]',()=>JSON.stringify(fontChoices)));
 const dictionary=JSON.parse(orders.match(/const words=(\{.*\});/)[1]);
@@ -56,6 +56,6 @@ orders=orders.replace(/<script>([\s\S]*?)<\/script>/,(_,source)=>{
 });
 fs.writeFileSync('dist/client/messenger-share-zh.js',chineseScript(read('public/messenger-share.js')).replace("lang==='en'","lang==='zh'"));
 orders=orders.replace('<meta charset="utf-8">',()=>'<meta charset="utf-8"><meta name="google" content="notranslate"><script>'+read('server/preview-boot.js')+'</script>').replace('<script>const mallPage=', '<script>restoreSlipShell();const mallPage=');
-const constants={SALES_REPORT:read('server/sales-report.html'),FONT_IDS:fontChoices.map(font=>font.id),MY_PRINTS:injectPdf(read('server/my-prints.html')),ERROR_TEXT:locales.admin,ORDER_SCRIPTS:scripts,APP_MANIFEST:JSON.parse(read('public/manifest.webmanifest')),SETUP_HASH:process.env.MALL_ADMIN_SETUP_SHA256 || '',LABELS:{km:[...langs.km].sort(),en:[...langs.en].sort(),zh:Object.values(locales.order).sort()},STAFF_PAGES:localPages(read('server/staff.html')),ADMIN_PAGES:localPages(read('server/admin.html')),ORDER_HTML:orders};
+const constants={SALES_REPORT:injectPdf(read('server/sales-report.html')),FONT_IDS:fontChoices.map(font=>font.id),MY_PRINTS:injectPdf(read('server/my-prints.html')),ERROR_TEXT:locales.admin,ORDER_SCRIPTS:scripts,APP_MANIFEST:JSON.parse(read('public/manifest.webmanifest')),SETUP_HASH:process.env.MALL_ADMIN_SETUP_SHA256 || '',LABELS:{km:[...langs.km].sort(),en:[...langs.en].sort(),zh:Object.values(locales.order).sort()},STAFF_PAGES:localPages(read('server/staff.html')),ADMIN_PAGES:localPages(read('server/admin.html')),ORDER_HTML:orders};
 const prefix=Object.entries(constants).map(([k,v])=>'const '+k+'='+JSON.stringify(v)+';').join('\n');
 fs.writeFileSync('dist/server/index.js',prefix+'\n'+read('server/router.mjs'));
