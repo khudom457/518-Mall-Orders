@@ -135,6 +135,10 @@ async function handle(request,env){
   for(const value of (session.headers.getSetCookie?.()??session.headers.getAll('Set-Cookie')))page.headers.append('Set-Cookie',value);
   return page;
  }
+ if(!post&&path==='/sales-report'){
+  if(!await current())return invalid();
+  return reply(SALES_REPORT.replace('<html lang="km">','<html lang="'+language+'">'),200,'text/html');
+ }
  if(!post&&path==='/my-prints'){
   const user=await current();if(user?.kind!=='staff')return invalid();
   return reply(MY_PRINTS.replace('<html lang="km">','<html lang="'+language+'">'),200,'text/html');
@@ -200,6 +204,22 @@ async function handle(request,env){
   return reply(note||{});
  }
  const user=await current();if(!user){if(path==='/api/me'&&url.searchParams.has('wait')&&await pausedStaff())return fail(423,'តំណបានបិទ');return invalid()}
+ if(!post&&path==='/api/daily-sales'){
+  const day=url.searchParams.get('day'),after=url.searchParams.get('after')||'';
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(day))return fail(400,'Invalid day');
+  const phone=url.searchParams.get('phone')||'';
+  if(phone&&!/^\d{3,15}$/.test(phone))return fail(400,'Invalid phone');
+  let phoneSql="coalesce(json_extract(p.order_draft,'$.phone'),'')";
+  for(const [i,digit] of [...'០១២៣៤៥៦៧៨៩'].entries())phoneSql="replace("+phoneSql+",'"+digit+"','"+i+"')";
+  for(const char of [' ','.','(',')','-','+','\u200b'])phoneSql="replace("+phoneSql+",'"+char+"','')";
+  const filter=phone?phoneSql+' LIKE ?':'p.day=?',arg=phone?'%'+phone+'%':day;
+  const queryFor=(table,admin)=>`SELECT '${admin?'a':'s'}'||p.id cursor,p.id,p.staff,${admin?'p.staff':'coalesce(f.name,p.staff)'} seller,p.day,p.created,p.pages,p.confirmed,p.order_draft,p.sale_data,(SELECT group_concat(page) FROM ${admin?'mall_admin_slip_image':'mall_slip_image'} WHERE print_id=p.id) images,
+   (SELECT min(h.day) FROM ${table} h WHERE h.staff=p.staff AND json_extract(h.order_draft,'$.saleKey')=json_extract(p.order_draft,'$.saleKey')) origin
+   FROM ${table} p ${admin?'':'LEFT JOIN mall_staff f ON f.id=p.staff'} WHERE ${filter}`;
+  const query=queryFor('mall_print',false)+(user.kind==='admin'?' UNION ALL '+queryFor('mall_admin_print',true):' AND p.staff=?');
+  const rows=await sql('SELECT * FROM ('+query+') WHERE cursor>? ORDER BY cursor LIMIT 51',arg,user.kind==='admin'?arg:user.principal,after).all();
+  return reply({rows:rows.results.slice(0,50),more:rows.results.length>50});
+ }
  if(post&&path==='/api/slip-font'){
   if(b.scope!==user.kind+'-'+user.principal)return invalid();
   if(!['active','favorite'].includes(b.setting)||!(FONT_IDS.includes(b.font)||(b.setting==='active'&&b.font==='default')))return fail(400,'Unknown font');
@@ -251,12 +271,15 @@ async function handle(request,env){
   const table=user.kind==='admin'?'mall_admin_print':'mall_print';
   if(path==='/api/print-start'){
    if(!b.pages)return fail(400,'Missing sheets');
-   if(user.kind==='staff'&&b.draft){
+   if(b.draft){
     const d=b.draft,keys=['person','phone','place','items','delivery','cash','carrier','payment','zone','staffName','senderPhone'];
     if(!keys.every(k=>typeof d[k]==='string')||!Number.isInteger(d.template))return fail(400,'Invalid draft');
     const draft=Object.fromEntries(keys.map(k=>[k,d[k]]));
-    Object.assign(draft,{roundCash:d.roundCash===true,auto:d.auto===true,template:d.template});
-    await sql("INSERT OR IGNORE INTO mall_print(id,staff,day,pages,created,order_draft) VALUES(?,?,date('now','+7 hours'),?,?,?)",b.id,user.principal,b.pages,now(),JSON.stringify(draft)).run();
+    Object.assign(draft,{saleKey:/^[a-f0-9-]{36}$/.test(d.saleKey)?d.saleKey:b.id,roundCash:d.roundCash===true,auto:d.auto===true,template:d.template});
+    const sale=b.sale;
+    const amount=n=>Number.isSafeInteger(n)&&n>=0;
+    if(sale&&(!Array.isArray(sale.items)||!sale.items.every(r=>Array.isArray(r)&&typeof r[0]==='string'&&amount(r[1])&&amount(r[2]))||![sale.total,sale.riel].every(n=>n===null||amount(n))))return fail(400,'Invalid sale');
+    await sql(`INSERT OR IGNORE INTO ${table}(id,staff,day,pages,created,order_draft,sale_data) VALUES(?,?,date('now','+7 hours'),?,?,?,?)`,b.id,user.principal,b.pages,now(),JSON.stringify(draft),sale?JSON.stringify(sale):null).run();
    }else await sql(`INSERT OR IGNORE INTO ${table}(id,staff,day,pages,created) VALUES(?,?,date('now','+7 hours'),?,?)`,b.id,user.principal,b.pages,now()).run();
   }else{
    const updated=await sql(`UPDATE ${table} SET confirmed=? WHERE id=? AND staff=? AND (confirmed IS NULL OR confirmed=?)`,b.pages,b.id,user.principal,b.pages).run();
@@ -265,12 +288,21 @@ async function handle(request,env){
   return reply({});
  }
  if(path==='/api/slip-image'&&post){
-  if(user.kind!=='staff')return invalid();
+  const admin=user.kind==='admin';
   if(typeof b.id!=='string'||!Number.isInteger(b.page)||b.page<1||typeof b.jpeg!=='string'||!b.jpeg.startsWith('/9j/')||!/^[A-Za-z0-9+/]+=*$/.test(b.jpeg))return fail(400,'Invalid image');
-  const job=await sql('SELECT pages FROM mall_print WHERE id=? AND staff=?',b.id,user.principal).first();
+  const job=await sql('SELECT pages FROM '+(admin?'mall_admin_print':'mall_print')+' WHERE id=? AND staff=?',b.id,user.principal).first();
   if(!job||b.page>job.pages)return invalid();
-  await sql('INSERT OR IGNORE INTO mall_slip_image(print_id,page,jpeg) VALUES(?,?,?)',b.id,b.page,b.jpeg).run();
+  await sql('INSERT OR IGNORE INTO '+(admin?'mall_admin_slip_image':'mall_slip_image')+'(print_id,page,jpeg) VALUES(?,?,?)',b.id,b.page,b.jpeg).run();
   return reply({});
+ }
+ if(path==='/api/report-image'&&!post){
+  const q=url.searchParams,admin=q.get('kind')==='a';
+  if(admin&&user.kind!=='admin')return invalid();
+  const table=admin?'mall_admin_print':'mall_print',images=admin?'mall_admin_slip_image':'mall_slip_image';
+  const args=[q.get('id'),q.get('page')];
+  if(user.kind!=='admin')args.push(user.principal);
+  const row=await sql(`SELECT i.jpeg FROM ${images} i JOIN ${table} p ON p.id=i.print_id WHERE p.id=? AND i.page=?`+(user.kind==='admin'?'':' AND p.staff=?'),...args).first();
+  return row?new Response(Uint8Array.from(atob(row.jpeg),c=>c.charCodeAt(0)),{headers:{'Content-Type':'image/jpeg','Cache-Control':'private,no-store'}}):fail(404,'Image unavailable');
  }
  if(path==='/api/my-print-draft'&&!post){
   if(user.kind!=='staff'||url.searchParams.get('scope')!==user.principal)return invalid();

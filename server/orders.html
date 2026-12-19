@@ -151,10 +151,11 @@ const slipLanguage=document.getElementById('slipLanguage');
 slipLanguage.replaceChildren(...Array.from(switcher.options,o=>o.cloneNode(true)));
 slipLanguage.value=switcher.value;
 document.getElementById('slipLanguageTitle').textContent=uiLang==='zh'?'语言':uiLang==='en'?'Language':'ភាសា';
+let saleKey=crypto.randomUUID(), salePhone='';
 const switchDraftKey='518mall.switchDraft.'+mallPage.catalog.scope;
 function switchLanguage(lang,preview){
  const draft=Object.fromEntries(['chat','person','phone','place','items','delivery','cash','carrier','payment','zone','staffName','senderPhone'].map(id=>[id,document.getElementById(id).value]));
- draft.roundCash=document.getElementById('roundCash').checked;
+ draft.saleKey=saleKey;draft.roundCash=document.getElementById('roundCash').checked;
  draft.sheet=preview?wantedSheet:null;
  if(preview){
   draft.lang=lang;draft.scrollY=window.scrollY;draft.stripScroll=strip.scrollLeft;
@@ -422,7 +423,7 @@ async function savePrices(){
 
 }
 function quote(items,delivery){
- const rows=[],labelRows=[],warnings=[],details=[],missingPrices=new Set();let subtotal=0;
+ const rows=[],labelRows=[],warnings=[],details=[],sold=[],missingPrices=new Set();let subtotal=0;
  for(const line of items.split('\n').map(s=>s.trim()).filter(Boolean)){
   const found=productMatches(line);
   if(!found.length){
@@ -436,6 +437,7 @@ function quote(items,delivery){
    if(unit===null)missingPrices.add(item.name);
    if(unit===null||!Number.isSafeInteger(item.qty)||item.qty<1){warnings.push(item.name);details.push([item.qty?displayProduct(item.name):localItems(line),String(item.qty||"—"),unit===null?"—":money(unit),"—"]);labelRows.push(found.length===1?line:item.name+(item.qty?' × '+item.qty:''));continue}
    const cost=unit*item.qty;
+   sold.push([item.name,item.qty,cost]);
    const detail=displayProduct(item.name)+' · '+item.qty+' × '+money(unit)+' = '+money(cost);
    rows.push(detail);
    const simple=found.length===1&&line.replace(/\s/g,'')===(item.name+'×'+item.qty).replace(/\s/g,'');
@@ -448,7 +450,7 @@ function quote(items,delivery){
  if(rows.length&&!warnings.length)rows.push(tr("តម្លៃទំនិញសរុប ")+money(subtotal));
  if(items.trim()&&fee!==null)rows.push(tr("ថ្លៃដឹក ")+money(fee));
  if(total!==null)rows.push(tr("សរុបទាំងអស់ ")+money(total));
- return {rows,total,warnings,labelRows,fee,subtotal,details,missingPrices};
+ return {rows,total,sold,warnings,labelRows,fee,subtotal,details,missingPrices};
 }
 function money(value){return '$'+(value/100).toFixed(2)}
 const zone=el('zone');
@@ -537,7 +539,7 @@ function phonePattern(){
  // Prefer a complete contiguous number before considering grouped digits.
  return /(?<!\d)(?:\+855[ .-]?|0)[1-9](?:\d{7,8}(?!\d)|(?:[ .-]?\d){7,8}(?!\d))/g;
 }
-const deliveryLandmark=/ស្ពាន|ព្រែក|ផ្សារ|ផ្ទះលេខ|សាលា|វត្ត|ក្រុង|នៅ|ជិត|ផ្លូវ|ភូមិ|សង្កាត់|ខណ្ឌ|ស្រុក|ឃុំ|រាជធានី|ខេត្ត|ភ្នំពេញ|ស្ទឹងមានជ័យ|សៀមរាប|បាត់ដំបង|កំពង់ចាម|កំពត|តាខ្មៅ|តាកែវ|ពោធិ៍សាត់|កំពង់ស្ពឺ|កំពង់ធំ|កំពង់ឆ្នាំង|ព្រៃវែង|ស្វាយរៀង|កោះកុង|ក្រចេះ|មណ្ឌលគិរី|រតនគិរី|ស្ទឹងត្រែង|ព្រះសីហនុ|កែប|កណ្ដាល|កណ្តាល|បន្ទាយមានជ័យ|ព្រះវិហារ|ឧត្តរមានជ័យ|ប៉ៃលិន|ត្បូងឃ្មុំ|https?:\/\//;
+const deliveryLandmark=/បុរី|ប្លុក|ផ្លូវលេខ|ស្ពាន|ព្រែក|ផ្សារ|ផ្ទះលេខ|សាលា|វត្ត|ក្រុង|នៅ|ជិត|ផ្លូវ|ភូមិ|សង្កាត់|ខណ្ឌ|ស្រុក|ឃុំ|រាជធានី|ខេត្ត|ភ្នំពេញ|ស្ទឹងមានជ័យ|សៀមរាប|បាត់ដំបង|កំពង់ចាម|កំពត|តាខ្មៅ|តាកែវ|ពោធិ៍សាត់|កំពង់ស្ពឺ|កំពង់ធំ|កំពង់ឆ្នាំង|ព្រៃវែង|ស្វាយរៀង|កោះកុង|ក្រចេះ|មណ្ឌលគិរី|រតនគិរី|ស្ទឹងត្រែង|ព្រះសីហនុ|កែប|កណ្ដាល|កណ្តាល|បន្ទាយមានជ័យ|ព្រះវិហារ|ឧត្តរមានជ័យ|ប៉ៃលិន|ត្បូងឃ្មុំ|https?:\/\//;
 function parseOrder(raw){
  const result={};
  let active='';
@@ -566,13 +568,13 @@ function parseOrder(raw){
    }else if(location>product.index){
     add('items',line.slice(product.index,location).trim());line=line.slice(location);active='place';
    }else active='items';
-  }else if(location>=0&&!prefix){active='place';if(location>0&&/^(?:បង|ចាស|បាទ|ខ្ញុំ)/.test(line))line=line.slice(location)}
+  }else if(location>=0&&!prefix){active='place'}
   if(active && active!=='phone')add(active,line);
  }
  return result;
 }
 function importChat(){
- resetDispatch();
+ saleKey=crypto.randomUUID();salePhone='';resetDispatch();
  const raw=el('chat').value.replace(/^(Recipient name|Phone|Delivery address|Products)\s*:/gmi,(_,k)=>({ 'recipient name':'ឈ្មោះអ្នកទទួល',phone:'លេខទូរសព្ទ','delivery address':'ទីតាំងដឹកជញ្ជូន',products:'មុខទំនិញ'})[k.toLowerCase()]+'៖');
  const data=parseOrder(raw);
  const listed=normalizedProducts(raw);if(listed)data.items=listed;
@@ -1152,7 +1154,7 @@ function templatePages(when=new Date()){
   }
   return lines;
  }
- const rows=q.details.flatMap(row=>wrap(row[0],362,28).map((v,j)=>j?[v,'','','']:[v,...row.slice(1)]));
+ const rows=q.details.flatMap(row=>wrap(row[0],362,mono?33:28).map((v,j)=>j?[v,'','','']:[v,...row.slice(1)]));
  const hasPin=(selectedSheet>=1&&selectedSheet<=8)||selectedSheet===12;
  const addressX=hasPin?355:left,addressWidth=hasPin?348:650;
  const address=wrap(el('place').value.trim(),addressWidth,27);
@@ -1187,11 +1189,11 @@ function templatePages(when=new Date()){
   ctx.strokeStyle='#e6c686';ctx.lineWidth=3;ctx.stroke();
   line('VIP',98,49,130,38,true,'#fff0c9','center');ctx.restore()}
   for(const [x,title,name,phone] of [[left,english?'Recipient':'អ្នកទទួល','person','phone'],[454,english?'Staff sender':'បុគ្គលិកអ្នកផ្ញើ','staffName','senderPhone']]){
-   line(title,x,cy+29,156,22);line(el(name).value.trim(),x,cy+70,317,29,true);
-   line(el(phone).value.trim(),x,cy+107,316,29,true);
+   line(title,x,cy+29,156,22);line(el(name).value.trim(),x,cy+70,317,mono?32:29,true);
+   line(el(phone).value.trim(),x,cy+107,316,mono?32:29,true);
   }
   line([english?'Delivery address':'ទីតាំងដឹកជញ្ជូន',area].filter(Boolean).join(' · '),left,ay+25,610,20,true);
-  address.slice(page*2,page*2+2).forEach((v,j)=>line(v,addressX,ay+54+j*27,addressWidth,25,true));
+  address.slice(page*2,page*2+2).forEach((v,j)=>line(v,addressX,ay+54+j*27,addressWidth,mono?27:25,true));
   const xs=[left,538,671,right],cols=english?['Product','Qty','Price','Amount']:['មុខទំនិញ','ចំនួន','តម្លៃ','សរុប'];
   const headerInk=mono&&![1,4,8,9].includes(variant)?'#171717':'white';
   const totalInk=mono&&![3,4,7].includes(variant)?'#171717':'white';
@@ -1199,9 +1201,9 @@ function templatePages(when=new Date()){
   const pageRows=rows.slice(page*rowsPerSheet,(page+1)*rowsPerSheet);
   const originalHeight=(ey-ry)/3;
   let rowHeight=originalHeight;
-  if(pageRows.length>3){
+  if(pageRows.length>3 || (mono && pageRows.length)){
    // Reuse the template's actual row artwork and leave room above its delivery footer.
-   const bottom=Math.min(fy-10,ry+originalHeight*pageRows.length);
+   const bottom=Math.min(fy-10,ry+originalHeight*pageRows.length*(mono?1.22:1));
    rowHeight=(bottom-ry)/pageRows.length;
    for(let j=0;j<pageRows.length;j++){
     const band=j===pageRows.length-1?2:j%2;
@@ -1209,7 +1211,7 @@ function templatePages(when=new Date()){
    }
    ctx.drawImage(img,0,ey,864,fy-ey,0,bottom,864,fy-bottom);
   }
-  const textSize=Math.min(28,Math.floor(rowHeight*.61));
+  const textSize=Math.min(mono?33:28,Math.floor(rowHeight*.61));
   pageRows.forEach((row,j)=>row.forEach((v,k)=>line(v,xs[k],ry+rowHeight*(j+.62),k?114:362,textSize,k===0||k===3,'#202028',k?'right':'left')));
   if(page===count-1){
    const fee=q.fee===null?'—':q.fee===0?(english?'Free':'ឥតគិតថ្លៃ'):money(q.fee);
@@ -1273,8 +1275,12 @@ async function saveSlipImages(id,images){
  }
 }
 async function logPrint(action,id,pages){
- const draft=isStaffView&&action==='start'?Object.assign(Object.fromEntries(['person','phone','place','items','delivery','cash','carrier','payment','zone','staffName','senderPhone'].map(key=>[key,el(key).value])),{roundCash:el('roundCash').checked,auto:el('cash').value===autoCash,template:selectedSheet}):undefined;
- try{return (await fetch('/api/print-'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,pages,draft})})).ok}catch{return false}
+ if(salePhone && salePhone!==el('phone').value)saleKey=crypto.randomUUID();
+ salePhone=el('phone').value;
+ const draft=action==='start'?Object.assign(Object.fromEntries(['person','phone','place','items','delivery','cash','carrier','payment','zone','staffName','senderPhone'].map(key=>[key,el(key).value])),{saleKey,roundCash:el('roundCash').checked,auto:el('cash').value===autoCash,template:selectedSheet}):undefined;
+ const q=quote(el('items').value,el('delivery').value);
+ const sale={items:q.sold,total:q.total,riel:q.total===null?null:collectionRiels(q.total,prices.rate||4000,payment.value!=='paid'&&el('roundCash').checked)};
+ try{return (await fetch('/api/print-'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,pages,draft,sale})})).ok}catch{return false}
 }
 async function printOrder(){
  if(printBusy||!validOrder())return;
@@ -1291,7 +1297,7 @@ async function printOrder(){
   if(!await logPrint('start',id,pages)){
    showStatus(english?'Could not record the print request. Please retry.':'មិនអាចកត់ត្រាសំណើព្រីនបានទេ។ សូមសាកម្ដងទៀត។');return
   }
-  if(isStaffView){
+  {
    try{await saveSlipImages(id,images)}catch{
     showStatus({km:'មិនអាចរក្សារូបសន្លឹកក្នុងប្រវត្តិបាន។',en:'The slip image could not be saved to history.',zh:'无法将单据图片保存到历史记录。'}[catalogLang]);
    }
@@ -1422,7 +1428,7 @@ el('printSlip').onclick=printOrder;
 document.querySelectorAll('[data-export]').forEach(button=>{
  button.onclick=()=>exportLabel(button.dataset.export==='share');
 });
-el('fresh').onclick=()=>{if(confirm(tr("សម្អាតព័ត៌មានបច្ចុប្បន្ន ដើម្បីចាប់ផ្ដើមការបញ្ជាទិញថ្មី?"))){el('order').reset();setDelivery('delivery',prices.delivery);autoCash='';reprice();el('chat').value='';el('notice').textContent='';el('person').focus()}};
+el('fresh').onclick=()=>{if(confirm(tr("សម្អាតព័ត៌មានបច្ចុប្បន្ន ដើម្បីចាប់ផ្ដើមការបញ្ជាទិញថ្មី?"))){saleKey=crypto.randomUUID();salePhone='';el('order').reset();setDelivery('delivery',prices.delivery);autoCash='';reprice();el('chat').value='';el('notice').textContent='';el('person').focus()}};
 const scanKeys=['person','phone','place','items'];
 function screenshotDraft(lines,height,allowHeader=true){
  const cleaned=lines.map(line=>({...line,text:line.text.replace(/\u200b/g,'').replace(/\s+/g,' ').trim()})).filter(line=>line.text);
@@ -1823,6 +1829,7 @@ async function readPhoto(){
 el('applyBatch').onclick=()=>{
  if(!pendingBatch)return;
  const name=el('checkName').value.trim();
+ saleKey=crypto.randomUUID();salePhone='';
  pendingBatch.phone=el('checkPhone').value.trim();pendingBatch.place=el('checkPlace').value.trim();pendingBatch.person=name;pendingBatch.items=el('checkItems').value.trim();
  applyScans(pendingBatch);pendingBatch=null;el('applyBatch').hidden=true;el('scanReview').hidden=true;
 };
@@ -1939,6 +1946,7 @@ try{
  const raw=sessionStorage.getItem(switchDraftKey);
  if(raw){
   const d=JSON.parse(raw);sessionStorage.removeItem(switchDraftKey);
+  saleKey=d.saleKey||crypto.randomUUID();salePhone=d.phone||'';
   if(d.legacyId){
    restoreSlipImages(d);
   }else{
