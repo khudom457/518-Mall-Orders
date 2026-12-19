@@ -208,11 +208,16 @@ async function handle(request,env){
   const day=url.searchParams.get('day'),after=url.searchParams.get('after')||'';
   if(!/^\d{4}-\d{2}-\d{2}$/.test(day))return fail(400,'Invalid day');
   const phone=url.searchParams.get('phone')||'';
+  const name=(url.searchParams.get('name')||'').replace(/[\s\u200b]+/gu,'');
+  if(name.length>160)return fail(400,'Invalid name');
   if(phone&&!/^\d{3,15}$/.test(phone))return fail(400,'Invalid phone');
   let phoneSql="coalesce(json_extract(p.order_draft,'$.phone'),'')";
   for(const [i,digit] of [...'០១២៣៤៥៦៧៨៩'].entries())phoneSql="replace("+phoneSql+",'"+digit+"','"+i+"')";
   for(const char of [' ','.','(',')','-','+','\u200b'])phoneSql="replace("+phoneSql+",'"+char+"','')";
-  const filter=phone?phoneSql+' LIKE ?':'p.day=?',arg=phone?'%'+phone+'%':day;
+  const nameSql="replace(replace(replace(coalesce(json_extract(p.order_draft,'$.person'),''),' ',''),char(8203),''),char(160),'')";
+  phoneSql="replace(replace(replace("+phoneSql+",char(160),''),char(9),''),char(8239),'')";
+  const filter=phone?phoneSql+' LIKE ?':name?'instr(lower('+nameSql+'),lower(?))>0':'p.day=?';
+  const arg=phone?'%'+phone+'%':name||day;
   const queryFor=(table,admin)=>`SELECT '${admin?'a':'s'}'||p.id cursor,p.id,p.staff,${admin?'p.staff':'coalesce(f.name,p.staff)'} seller,p.day,p.created,p.pages,p.confirmed,p.order_draft,p.sale_data,(SELECT group_concat(page) FROM ${admin?'mall_admin_slip_image':'mall_slip_image'} WHERE print_id=p.id) images,
    (SELECT min(h.day) FROM ${table} h WHERE h.staff=p.staff AND json_extract(h.order_draft,'$.saleKey')=json_extract(p.order_draft,'$.saleKey')) origin
    FROM ${table} p ${admin?'':'LEFT JOIN mall_staff f ON f.id=p.staff'} WHERE ${filter}`;
