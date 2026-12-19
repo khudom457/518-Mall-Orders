@@ -48,7 +48,7 @@ customerPhone.oninput=()=>{
    lookupStatus.textContent=unique.size?'':reportText('រកមិនឃើញបុង','No matching receipts','未找到单据');
    for(const row of [...unique.values()].sort((a,b)=>b.created-a.created)){
     const d=row.d,card=document.createElement('article'),info=document.createElement('p'),button=document.createElement('button');
-    info.textContent=[row.day,d.person,d.phone,d.place,d.items].filter(Boolean).join(' · ');
+    info.textContent=[row.day,d.person,d.phone,d.place,d.items?.replaceAll(' · 🎨 ',' ')].filter(Boolean).join(' · ');
     button.textContent=reportText('បង្កើតបុងថ្មីពីបុងនេះ','New order from this receipt','使用此单创建新订单');
     button.onclick=()=>{
      try{

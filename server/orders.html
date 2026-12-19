@@ -245,10 +245,16 @@ function displayProduct(name){
  return (Object.hasOwn(builtIn,name)&&builtIn[name])||faceMaskNames(name)?.[catalogLang]||translatedNames.get(name)?.get(catalogLang)||name;
 }
 function splitColor(line){
- const marker=' · 🎨 ',idx=line.indexOf(marker);
- return idx<0?{item:line,note:''}:{item:line.slice(0,idx),note:line.slice(idx+marker.length)};
+ const legacy=line.indexOf(' · 🎨 ');
+ if(legacy>=0)return {item:line.slice(0,legacy),note:line.slice(legacy+ ' · 🎨 '.length)};
+ const match=line.match(/^(.*?) · \((.*)\)$/u)||line.match(/^(.*[×x]\s*[0-9០-៩]+)\s+\((.*)\)$/u);
+ return match?{item:match[1],note:match[2]}:{item:line,note:''};
 }
-function withColor(item,note){return note.trim()?item+' · 🎨 '+note.trim():item}
+function withColor(item,note){
+ const value=note.trim();if(!value)return item;
+ const suffix=value.startsWith('(')&&value.endsWith(')')?value:'('+value+')';
+ return item+(/[×x]\s*[0-9០-៩]+$/u.test(item)?' ':' · ')+suffix;
+}
 function localItems(text){
  if(!text)return text;
  const {aliases,regex}=productPattern();
@@ -433,7 +439,7 @@ function quote(items,delivery){
  const rows=[],labelRows=[],warnings=[],details=[],sold=[],missingPrices=new Set();let subtotal=0;
  for(const raw of items.split('\n').map(s=>s.trim()).filter(Boolean)){
   const {item:line,note}=splitColor(raw);
-  const noted=name=>note?name+' · '+note:name;
+  const noted=name=>note?name+' '+(note.startsWith('(')&&note.endsWith(')')?note:'('+note+')'):name;
   const found=productMatches(line);
   if(!found.length){
    const parsed=line.match(/^(.+?)\s*(?:×|[xX＊*])\s*([0-9០-៩]+)\s*(?:ដប|ប្រអប់|កញ្ចប់|pcs?|瓶|件|盒)?$/iu);
@@ -540,10 +546,10 @@ el('saveCatalog').textContent=english?'Save products and prices':'រក្ស�
 el('saveCatalog').onclick=savePrices;
 el('cash').addEventListener('change',()=>{if(paidText(el('cash').value)){payment.value='paid';el('cash').value='';reprice()}});
 el('items').addEventListener('input',reprice);el('delivery').addEventListener('input',reprice);
-const colorLabel={km:'ពណ៌ / សម្គាល់ (បើមាន)',en:'Color / note (optional)',zh:'颜色 / 备注（选填）'}[catalogLang];
+const colorLabel={km:'ក្លិន / ពណ៌ (បើមាន)',en:'Scent / color (optional)',zh:'香味 / 颜色（选填）'}[catalogLang];
 el('chooseColorLabel').textContent=colorLabel;
-el('chooseColor').placeholder={km:'ឧ. ពណ៌ខៀវ',en:'e.g. Blue',zh:'例如：蓝色'}[catalogLang];
-el('editColorsLabel').textContent={km:'កែពណ៌តាមជួរទំនិញ',en:'Edit color by item line',zh:'修改各行商品颜色'}[catalogLang];
+el('chooseColor').placeholder={km:'ឧ. ក្លិនកុលាប ឬពណ៌ខៀវ',en:'e.g. Rose scent or blue',zh:'例如：玫瑰香或蓝色'}[catalogLang];
+el('editColorsLabel').textContent={km:'កែក្លិន / ពណ៌តាមមុខទំនិញ',en:'Edit scent / color by item',zh:'修改各行商品香味或颜色'}[catalogLang];
 function renderColorLines(){
  const box=el('colorLines');box.replaceChildren();
  el('items').value.split('\n').forEach((raw,index)=>{
@@ -2002,7 +2008,7 @@ customerQuery.oninput=()=>{
    lookupStatus.textContent=found.size?'':lookupText('រកមិនឃើញបុង','No matching receipts','未找到单据');
    for(const {day,d} of [...found.values()].sort((a,b)=>b.created-a.created)){
     const card=document.createElement('div'),title=document.createElement('strong'),details=document.createElement('p'),button=document.createElement('button');
-    title.textContent=[d.person,d.phone].filter(Boolean).join(' · ');details.textContent=[day,d.place,d.items].filter(Boolean).join(' · ');
+    title.textContent=[d.person,d.phone].filter(Boolean).join(' · ');details.textContent=[day,d.place,localItems(d.items)].filter(Boolean).join(' · ');
     button.type='button';button.textContent=lookupText('កែ និងព្រីនជាបុងថ្មី','Edit as a new order','编辑并开新单');
     button.onclick=()=>{try{startRepeatOrder(d)}catch{lookupStatus.textContent=lookupText('សូមសាកម្ដងទៀត','Please try again','请重试')}};
     card.append(title,details,button);customerResults.append(card);
