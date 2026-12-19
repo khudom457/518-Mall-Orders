@@ -70,6 +70,66 @@ function reportLayout(summary,selectedDay){
  return {cards,metrics,tables,note};
 }
 
+function receiptDetail(row){
+ const d=row.d||{},s=row.s,t=reportText,usd=c=>'$'+(c/100).toFixed(2);
+ const time=new Date(row.created*1000).toLocaleTimeString('en-GB',{timeZone:'Asia/Phnom_Penh'});
+ const columns=[t('មុខទំនិញ','Product','商品'),t('ចំនួន','Qty','数量'),t('តម្លៃ','Unit','单价'),t('សរុប','Amount','金额')];
+ const lines=(s?.items||[]).map(([name,qty,cost])=>[name,String(qty),qty?usd(cost/qty):'—',usd(cost)]);
+ if(!lines.length||s?.total==null){if(d.items)lines.push([d.items,'—','—','—'])}
+ const fee=s?.total==null?null:s.total-s.items.reduce((sum,item)=>sum+item[2],0);
+ if(fee)lines.push([t('ថ្លៃដឹក','Delivery','运费'),'','',usd(fee)]);
+ return {name:[d.person,d.phone].filter(Boolean).join(' · '),meta:[row.day,time,row.seller].filter(Boolean).join(' · '),address:d.place||'',columns,lines,
+ total:s?.total==null?t('ខ្វះទិន្នន័យតម្លៃ','Price unavailable','缺少价格'):usd(s.total)+' / '+s.riel.toLocaleString('en-US')+' ៛'};
+}
+function receiptColumns(count){return count>3?2:1}
+// Layout in rows of equal height; exceptionally long receipts continue on following pages.
+function* receiptSheets(rows,caption,total,riel){
+ const cols=receiptColumns(rows.length),w=1240,h=1754,gap=22,margin=48,cw=(w-2*margin-gap*(cols-1))/cols;
+ let canvas,ctx,y;
+ function page(){
+  canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;ctx=canvas.getContext('2d');
+  ctx.fillStyle='white';ctx.fillRect(0,0,w,h);ctx.fillStyle='#202830';ctx.font='bold 31px system-ui';ctx.fillText('518 Mall · '+caption,margin,62,w-2*margin);y=92;
+ }
+ page();
+ function wrap(value,width,bold=false){
+  ctx.font=(bold?'bold ':'')+'24px system-ui';const lines=[];
+  for(const para of String(value).split('\n')){
+   let buf='';const chars=typeof Intl.Segmenter==='function'?[...new Intl.Segmenter(undefined,{granularity:'grapheme'}).segment(para)].map(s=>s.segment):Array.from(para);
+   for(const ch of chars){if(buf&&ctx.measureText(buf+ch).width>width){lines.push(buf);buf=''}buf+=ch}lines.push(buf)
+  }return lines;
+ }
+ const widths=[.46,.12,.19,.23].map(n=>n*(cw-20));
+ function bands(r){
+  const d=receiptDetail(r),out=[];
+  function full(value,bold,fill){if(value)for(const text of wrap(value,cw-20,bold))out.push({cells:[text],bold,fill})}
+  full(d.name,true,'#ebf2ef');full(d.meta,false);full(d.address,false);
+  out.push({cells:d.columns,bold:true,fill:'#f1f1f4'});
+  for(const [name,...values] of d.lines)wrap(name,widths[0]-6).forEach((n,i)=>out.push({cells:[n,...(i?['','','']:values)]}));
+  full(reportText('សរុប','Total','合计')+'   '+d.total,true,'#e5f1eb');return out;
+ }
+ function draw(b,x,top){
+  if(b.fill){ctx.fillStyle=b.fill;ctx.fillRect(x,top,cw,42)}
+  ctx.fillStyle='#1b2229';ctx.font=(b.bold?'bold ':'')+'24px system-ui';let px=x+9;
+  b.cells.forEach((value,k)=>{ctx.fillText(value,px,top+29,b.cells.length===1?cw-20:widths[k]-6);px+=widths[k]});
+ }
+ for(let i=0;i<rows.length;i+=cols){
+  const group=rows.slice(i,i+cols).map(bands),height=Math.max(...group.map(v=>v.length))*42;
+  if(y>92&&y+Math.min(height,1540)>1650){yield canvas;page()}
+  let offset=0,remaining=Math.max(...group.map(v=>v.length));
+  while(remaining){
+   const n=Math.min(remaining,Math.floor((1650-y)/42));
+   if(!n){yield canvas;page();continue}
+   group.forEach((lines,col)=>lines.slice(offset,offset+n).forEach((b,j)=>draw(b,margin+col*(cw+gap),y+j*42)));
+   y+=n*42;offset+=n;remaining-=n;
+  }
+  ctx.fillStyle='#aebcb6';ctx.fillRect(margin,y,w-2*margin,2);y+=14;
+ }
+ if(y+70>1690){yield canvas;page()}
+ ctx.fillStyle='#182f28';ctx.fillRect(margin,y,w-2*margin,58);ctx.fillStyle='white';ctx.font='bold 28px system-ui';
+ ctx.fillText(reportText('សរុបបុងមានតម្លៃ','Priced receipts total','有价格单据合计')+'    $'+(total/100).toFixed(2)+' / '+riel.toLocaleString('en-US')+' ៛',margin+14,y+39,w-2*margin-28);
+ yield canvas;
+}
+
 async function makeDailyReport(day,rows){
  await document.fonts.ready;
  const summary=summarizeReport(rows),{unique}=summary,layout=reportLayout(summary,day);
@@ -99,28 +159,17 @@ async function makeDailyReport(day,rows){
  }
  if(layout.note){room(48);write(layout.note,margin,y,1140,22)}
  save();
- let slot=0;
- function cell(){if(slot===4){save();slot=0}const x=margin+(slot%2)*580,y=40+Math.floor(slot/2)*825;slot++;return {x,y}}
- function draftCard(row){
-  const d=row.d;
-  const text=[row.day+' · '+row.seller,[d.person,d.phone].filter(Boolean).join(' · '),d.place,d.items,row.s?.total!=null?dual(row.s.total,row.s.riel):t('ខ្វះទិន្នន័យតម្លៃ','Price unavailable','缺少价格')].filter(Boolean).join('\n');
-  let count=0,pos=cell();const lines=[];
-  ctx.font='26px system-ui';for(const paragraph of text.split('\n')){
-   let line='';for(const ch of Array.from(paragraph)){if(line&&ctx.measureText(line+ch).width>520){lines.push(line);line=''}line+=ch}lines.push(line)
-  }
-  for(const line of lines){if(count===17){pos=cell();count=0}ctx.font='26px system-ui';ctx.fillText(line,pos.x+12,pos.y+40+count*44,530);count++}
+ for(const sheet of receiptSheets([...unique.values()].reverse(),day,summary.total,summary.riel)){
+  pages.push(sheet.toDataURL('image/jpeg',.9).split(',')[1]);
  }
- for(const row of [...unique.values()].reverse()){
-  const numbers=String(row.images||'').split(',').map(Number).filter(Boolean).sort((a,b)=>a-b);
-  if(numbers.length!==row.pages||!numbers.length){draftCard(row);continue}
-  for(const page of numbers){
-   const image=new Image();image.src='/api/report-image?'+new URLSearchParams({kind:row.cursor[0],id:row.id,page});
-   await image.decode();
-   const {x,y}=cell(),scale=Math.min(554/image.naturalWidth,800/image.naturalHeight);
-   const w=image.naturalWidth*scale,h=image.naturalHeight*scale;ctx.drawImage(image,x+(554-w)/2,y,w,h);
+ // Image-only history predates stored order fields. Retain its original evidence.
+ for(const row of unique.values()){
+  if(row.d?.items||row.s?.items?.length)continue;
+  for(const n of String(row.images||'').split(',').map(Number).filter(Boolean)){
+   const image=new Image();image.src='/api/report-image?'+new URLSearchParams({kind:row.cursor[0],id:row.id,page:n});await image.decode();
+   const scale=Math.min(1140/image.naturalWidth,1560/image.naturalHeight);clear();ctx.drawImage(image,margin,40,image.naturalWidth*scale,image.naturalHeight*scale);save();
   }
  }
- if(slot)save();
  return new File([makePdf(pages,595.2756,841.8898,1240,1754)],'518-Mall-Sales-'+day+'.pdf',{type:'application/pdf'});
 }
 function installDailyShare(){

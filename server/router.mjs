@@ -326,7 +326,7 @@ async function handle(request,env){
   const before=Number(q.get('before')||21474836470);
   const [summary,list]=await Promise.all([
    sql('SELECT f.name,coalesce(sum(p.pages),0) requested,coalesce(sum(p.confirmed),0) printed FROM mall_staff f LEFT JOIN mall_print p ON p.staff=f.id AND p.day=? WHERE f.id=? GROUP BY f.id',day,user.principal).first(),
-   sql(`SELECT id,pages,created,confirmed,(SELECT group_concat(page) FROM mall_slip_image WHERE print_id=p.id) images
+   sql(`SELECT id,pages,day,created,confirmed,order_draft,sale_data,(SELECT group_concat(page) FROM mall_slip_image WHERE print_id=p.id) images
     FROM mall_print p WHERE staff=? AND day=? AND (created<? OR (created=? AND id<?)) ORDER BY created DESC,id DESC LIMIT 31`,user.principal,day,before,before,q.get('id')||'').all()
   ]);
   return reply({summary,rows:list.results.slice(0,30),more:list.results.length>30,scope:user.principal});

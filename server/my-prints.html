@@ -22,7 +22,7 @@ const t={
 }[lang];
 const el=id=>document.getElementById(id),set=(id,i)=>el(id).textContent=t[i];
 set('heading',0);set('back',1);set('dayLabel',2);set('print',7);set('share',8);set('more',13);
-el('layout').add(new Option(t[5],'report'));el('layout').add(new Option(t[6],'labels'));
+el('layout').add(new Option(reportText('A4 · បុងជាជួរ','A4 · Itemized receipts','A4 · 单据明细'),'rows'));el('layout').add(new Option(t[5],'report'));el('layout').add(new Option(t[6],'labels'));
 el('day').value=new Date(Date.now()+25200000).toISOString().slice(0,10);
 let generation=0,build=0,last,summary,scope,ready;
 const selected=new Map();
@@ -107,7 +107,7 @@ function addJob(job){
  else for(const page of job.images.split(',').map(Number).sort((a,b)=>a-b)){
   const label=document.createElement('label'),check=document.createElement('input'),img=new Image();
   const url='/api/my-print-image?'+new URLSearchParams({scope,id:job.id,page});
-  img.src=url;img.loading='lazy';img.alt=t[10]+' '+page;check.type='checkbox';
+  img.printJob=job;img.src=url;img.loading='lazy';img.alt=t[10]+' '+page;check.type='checkbox';
   check.onchange=()=>{if(check.checked)selected.set(url,img);else selected.delete(url);prepare()};
   const pick=document.createElement('div'),thumb=document.createElement('button');
   pick.className='pick';thumb.className='thumb';thumb.type='button';
@@ -129,7 +129,7 @@ function addJob(job){
  actions.append(edit,remove);card.append(actions);el('jobs').append(card)
 }
 async function prepare(){
- const version=++build,images=Array.from(selected.values()),report=el('layout').value==='report';
+ const version=++build,images=Array.from(selected.values()),mode=el('layout').value,report=mode!=='labels';
  ready=null;el('output').replaceChildren();el('share').disabled=el('print').disabled=true;
  el('count').textContent=t[9]+' '+images.length;
  el('notice').textContent=images.length?'':t[21];
@@ -138,14 +138,26 @@ async function prepare(){
  try{
   await Promise.all(images.map(img=>img.decode()));
   if(version!==build)return;
-  const w=report?1654:1200,h=report?2339:1800;
-  ready={images,report,w,h};
+  const w=mode==='rows'?1240:report?1654:1200,h=mode==='rows'?1754:report?2339:1800;
+  ready={images,report,mode,w,h};
   el('print').disabled=el('share').disabled=false;el('notice').textContent='';
  }catch{if(version===build)el('notice').textContent=t[16]}
 }
 function* outputPages(){
  if(!ready)return;
- const {images,report,w,h}=ready,now=new Date();
+ const {images,report,mode,w,h}=ready,now=new Date();
+ if(mode==='rows'){
+  const byJob=new Map(),legacy=[];
+  for(const img of images){
+   const job=img.printJob,d=JSON.parse(job.order_draft)||{},s=JSON.parse(job.sale_data);
+   if(!d.items&&!s?.items?.length){legacy.push(img);continue}
+   byJob.set(d.saleKey||job.id,{...job,d,s,seller:summary.name});
+  }
+  const rows=[...byJob.values()],day=el('day').value;
+  if(rows.length){const total=rows.reduce((v,r)=>v+(r.s?.total||0),0),riel=rows.reduce((v,r)=>v+(r.s?.riel||0),0);
+   yield* receiptSheets(rows,day+' · '+summary.name,total,riel)}
+  for(const img of legacy){const ctx=canvas();fit(ctx,img,48,48,w-96,h-96);yield ctx.canvas}return
+ }
   function canvas(){const c=document.createElement('canvas');c.width=w;c.height=h;const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,w,h);return ctx}
   function fit(ctx,img,x,y,width,height){const scale=Math.min(width/img.naturalWidth,height/img.naturalHeight);const dw=img.naturalWidth*scale,dh=img.naturalHeight*scale;ctx.drawImage(img,x+(width-dw)/2,y+(height-dh)/2,dw,dh)}
   for(let offset=0;offset<images.length;offset+=report?4:1){
